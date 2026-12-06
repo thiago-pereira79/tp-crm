@@ -23,3 +23,8 @@ O schema Dexie evolui por versões sem apagar tabelas existentes. A versão 4 ad
 ## Limitações
 
 Não existe autenticação ou autorização real; perfis e permissões são demonstrativos no cliente. A persistência é local ao navegador/dispositivo. O registro de seed não equivale a backup. A auditoria é demonstrativa, local e não inviolável. Eventos/auditoria de operações preexistentes são emitidos depois da transação de negócio; workflows, importação, mesclagem e tarefas criadas por insight usam transações locais em seus respectivos escopos. A arquitetura ainda tem componentes consultando Dexie diretamente; separação completa em repositórios por domínio continua pendente. Nenhuma chamada de comunicação externa é executada. Os relatórios e insights cobrem conjuntos definidos de métricas/regras, não todos os requisitos do MASTER PROMPT. Busca navega para o módulo, sem selecionar automaticamente a linha em todas as telas.
+
+
+## Fase 4.3 — integrações acrescentadas
+
+`persistDomainMutation` grava a alteração indicada, evento de domínio e trilha de auditoria na mesma transação Dexie. Esta sessão aplicou o helper a atividades, tickets, campanhas, segmentos, configurações de SLA, regras e notificações; o restante da aplicação ainda tem operações instrumentadas depois da gravação e deve ser migrado gradualmente. `slaSettings.ts` persiste a configuração local de expediente, e `ticketSla.ts` calcula minutos comerciais usando `Intl`/IANA timezone sem dependência externa. Tickets novos guardam a política aplicada para que mudanças posteriores não recalcularem prazos antigos. O público de campanha usa cálculo dinâmico de elegibilidade e uma lista materializada de participantes, atualizada apenas mediante ação explícita.

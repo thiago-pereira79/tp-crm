@@ -9,7 +9,7 @@ import type { AuditRecord, DomainEventRecord, NotificationRecord, AutomationRule
 
 type Metadata = { key: string; value: string };
 export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;leadId?:string;completedAt?:string;owner:string;status:'Pendente'|'Concluída'};
-export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string;slaDueAt?:string;slaPausedAt?:string;slaPausedMs?:number;resolvedAt?:string};
+export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string;slaDueAt?:string;slaPausedAt?:string;slaPausedMs?:number;slaMode?:'elapsed'|'business';slaPolicy?:{timezone:string;weekdays:number[];startTime:string;endTime:string;holidays:string[]};slaRemainingMinutes?:number;firstResponseAt?:string;resolvedAt?:string};
 export class TpCrmDatabase extends Dexie {
   leads!: Table<Lead,string>;
   companies!: Table<Company,string>;

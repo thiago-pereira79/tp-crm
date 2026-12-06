@@ -26,7 +26,7 @@ const fields:Record<Kind,Field[]>={
   Empresas:[{key:'name',label:'Empresa',placeholder:'Nome da empresa',required:true},{key:'segment',label:'Segmento',placeholder:'Setor de atuação'},{key:'owner',label:'Responsável',placeholder:'Pessoa responsável',required:true}],
 };
 
-export default function CoreModule({kind,onNotify}:{kind:Kind;onNotify:(message:string)=>void}){
+export default function CoreModule({kind,onNotify,initialRecordId}:{kind:Kind;onNotify:(message:string)=>void;initialRecordId?:string}){
   const [data,setData]=useState<CoreData>(()=>{const loaded=readCoreData();return loaded===demoCoreData?{...demoCoreData,leads:[...demoCoreData.leads],companies:[...demoCoreData.companies],contacts:[...demoCoreData.contacts]}:loaded});
   const [query,setQuery]=useState(''),[editing,setEditing]=useState<RecordType|null>(null),[creating,setCreating]=useState(false),[form,setForm]=useState<Record<string,string>>({});
   const activities=useLiveQuery(()=>crmDb.activities.toArray(),[],[])??[];
@@ -41,6 +41,8 @@ export default function CoreModule({kind,onNotify}:{kind:Kind;onNotify:(message:
   }).catch(()=>onNotify('Não foi possível gravar em IndexedDB'))};
   const beginCreate=()=>{setForm(kind==='Contatos'?{companyId:data.companies.find(company=>!company.archived)?.id??''}:kind==='Leads'?{interest:'Médio'}:{});setCreating(true)};
   const beginEdit=(record:RecordType)=>{setEditing(record);setForm({...record} as unknown as Record<string,string>)};
+  const [openedTarget,setOpenedTarget]=useState('');
+  useEffect(()=>{if(!initialRecordId||initialRecordId===openedTarget)return;const record=(data[collection] as RecordType[]).find(item=>item.id===initialRecordId);if(record){setQuery(record.name);beginEdit(record);setOpenedTarget(initialRecordId)}},[initialRecordId,data,collection,openedTarget]);
   const save=(event:React.FormEvent)=>{
     event.preventDefault();const id=editing?.id??`${collection.slice(0,1)}-${Date.now()}`;const next:CoreData={...data};
     if(kind==='Leads'){

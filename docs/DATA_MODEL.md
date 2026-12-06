@@ -26,3 +26,8 @@ erDiagram
 No schema Dexie v4, `leads.campaignId`, `opportunities.sourceLeadId`, tabela `campaigns` e índices de consulta são adicionados. No v5, `segments` armazena critérios, não resultados; portanto os membros são recalculados contra os registros correntes. No v6 são criadas stores de eventos, auditoria, notificações, regras e execuções, preservando stores anteriores. A chave composta de execução é um índice não único para permitir histórico de tentativas; idempotência confere execuções bem-sucedidas/ignoradas antes de aplicar ação. `notifications.dedupeKey` é única.
 
 RFM, ABC e indicadores de Data Quality são derivados, sem snapshots. Lead Score também é derivado em tempo de consulta. Importação registra resumo como evento/auditoria compartilhados; arquivo e detalhe da prévia não são persistidos. IDs e usuários locais são demonstrativos, sem identidade autenticada. Fixture de migração v4/v5 foi aberta pelo schema v6 e preservou registros de lead/segmento; um banco real de produção ainda requer verificação antes de uso operacional.
+
+
+## Campos Fase 4.3
+
+`Campaign` acrescenta `audienceSegmentId`, `audienceLeadIds` e `audienceUpdatedAt`: referência ao critério dinâmico e snapshot dos participantes. `Ticket` acrescenta `slaMode`, snapshot de `timezone`, dias, horário, feriados, minutos restantes durante pausa e `firstResponseAt` registrado na primeira transição para atendimento. A configuração global atual reside como JSON validado em `metadata['sla-policy']`; não exige nova versão de schema e não apaga os dados v6. Eventos e auditoria permanecem nas stores existentes.

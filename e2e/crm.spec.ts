@@ -40,7 +40,7 @@ test('busca global navega por teclado, ignora acentos e respeita perfis',async({
  await input.fill('solucoes');
  await expect(page.getByRole('option',{name:/Vertex Soluções/}).first()).toBeVisible();
  await page.getByRole('option',{name:/Vertex Soluções/}).first().click();
- await expect(page.getByRole('heading',{name:'Contatos'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Editar registro · Contatos'})).toBeVisible();
  await page.keyboard.press('Control+k');
  await page.getByRole('textbox',{name:'Buscar em todos os módulos'}).fill('Contrato');
  await expect(page.getByText('Nenhum registro encontrado.')).toBeVisible();
@@ -59,6 +59,42 @@ test('relatórios e insights usam registros e exportam indicadores filtrados',as
  expect((await download).suggestedFilename()).toContain('.csv');
  await page.getByRole('button',{name:'Insights',exact:true}).click();
  await expect(page.getByText('insights baseados nos dados locais')).toBeVisible();
+});
+
+test('campanha materializa público de segmento sem alterar atribuição de aquisição',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Inteligência',exact:true}).click();
+ await page.getByLabel('Nome do segmento').fill('Público dinâmico E2E');
+ await page.getByLabel('Valor da condição 1').fill('0');
+ await page.getByRole('button',{name:'Salvar segmento'}).click();
+ await page.getByRole('button',{name:'Campanhas',exact:true}).click();
+ await page.getByRole('button',{name:'Nova campanha'}).click();
+ await page.getByLabel('Nome').fill('Campanha com segmento E2E');
+ await page.getByLabel('Orçamento planejado (R$)').fill('500');
+ await page.getByLabel('Início').fill('2026-12-01');
+ await page.getByLabel('Fim').fill('2026-12-31');
+ await page.getByLabel('Responsável').fill('Mariana Costa');
+ await page.getByLabel('Segmento de público da campanha').selectOption({index:1});
+ await expect(page.getByText(/Elegíveis agora: 3/)).toBeVisible();
+ await page.getByRole('button',{name:'Criar campanha'}).click();
+ const row=page.getByRole('row',{name:/Campanha com segmento E2E/});
+ await expect(row).toContainText('elegíveis 3 · participantes 3');
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await page.getByRole('button',{name:'Novo registro'}).click();
+ await page.getByLabel('Nome').fill('Novo membro E2E');
+ await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Membro Novo');
+ await page.getByRole('textbox',{name:'E-mail'}).fill('membro@e2e.example');
+ await page.getByLabel('Origem').fill('Busca orgânica');
+ await page.getByLabel('Responsável').fill('Mariana Costa');
+ await page.getByRole('button',{name:'Salvar'}).click();
+ await page.getByRole('button',{name:'Campanhas',exact:true}).click();
+ await expect(row).toContainText('elegíveis 4 · participantes 3');
+ page.on('dialog',dialog=>dialog.accept());
+ await row.getByRole('button',{name:'Atualizar público Campanha com segmento E2E'}).click();
+ await expect(row).toContainText('elegíveis 4 · participantes 4');
+ expect(await row.locator('td').nth(3).textContent()).toBe('0');
+ await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+ await expect(page.getByText('campaign.audience-refreshed')).toBeVisible();
 });
 
 test('converte lead em contato ligado à empresa e mantém dados após recarga', async ({ page }) => {
@@ -111,9 +147,16 @@ test('cria e resolve chamado demonstrativo', async ({ page }) => {
   await expect(ticket).toBeVisible();
   await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
   await ticket.getByRole('button',{name:'Pausar SLA Falha de sincronização E2E'}).click();
+  await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
+  await expect(page.getByText('SLA pausado: Falha de sincronização E2E')).toBeVisible();
+  await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await expect(ticket.getByLabel('SLA Pausado para Falha de sincronização E2E')).toBeVisible();
   await ticket.getByRole('button',{name:'Retomar SLA Falha de sincronização E2E'}).click();
   await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
+  await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Em atendimento');
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByText('ticket.first-response')).toBeVisible();
+  await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Resolvido');
   await expect(ticket.getByLabel('Status do chamado Falha de sincronização E2E')).toHaveValue('Resolvido');
   await expect(ticket.getByLabel('SLA Resolvido para Falha de sincronização E2E')).toBeVisible();
@@ -297,4 +340,53 @@ test('mesclagem confirmada preserva registro principal e gera trilha',async({pag
   await expect(page.getByRole('row',{name:/Central/})).toHaveCount(1);
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
   await expect(page.getByText('records.merged')).toBeVisible();
+});
+
+test('SLA comercial configurável persiste política e é usada em chamados novos',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Atendimento',exact:true}).click();
+ await page.getByRole('button',{name:'Configurar SLA'}).click();
+ await page.getByLabel('Modalidade').selectOption('business');
+ await page.getByLabel('Fuso horário IANA').fill('America/Sao_Paulo');
+ await page.getByLabel('Feriados (um YYYY-MM-DD por linha)').fill('2026-12-25');
+ await page.getByRole('button',{name:'Salvar SLA'}).click();
+ await expect(page.getByText(/SLA em horário comercial/)).toBeVisible();
+ await page.getByRole('button',{name:'Configurar SLA'}).click();
+ await expect(page.getByLabel('Modalidade')).toHaveValue('business');
+ await expect(page.getByLabel('Feriados (um YYYY-MM-DD por linha)')).toHaveValue('2026-12-25');
+ await page.getByRole('button',{name:'Fechar configuração de SLA'}).click();
+ await page.getByRole('button',{name:'Novo chamado'}).click();
+ await page.getByLabel('Assunto').fill('SLA comercial E2E');
+ await page.getByLabel('Cliente fictício').fill('Empresa SLA');
+ await page.getByLabel('Prioridade').selectOption('Alta');
+ await page.getByLabel('Responsável').fill('Pedro Alves');
+ await page.getByRole('button',{name:'Criar',exact:true}).click();
+ await expect(page.getByRole('row',{name:/SLA comercial E2E/})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Atendimento',exact:true}).click();
+ await expect(page.getByText(/SLA em horário comercial/)).toBeVisible();
+});
+
+test('busca global abre o registro selecionado e relatório detalha as oportunidades consideradas',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await page.getByRole('button',{name:'Novo registro'}).click();
+ await page.getByLabel('Nome').fill('Registro selecionado E2E');
+ await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Busca direta');
+ await page.getByLabel('E-mail').fill('direta@e2e.example');
+ await page.getByLabel('Origem').fill('Teste');
+ await page.getByLabel('Responsável').fill('Mariana Costa');
+ await page.getByRole('button',{name:'Salvar'}).click();
+ await page.keyboard.press('Control+k');
+ await page.getByRole('textbox',{name:'Buscar em todos os módulos'}).fill('Registro selecionado E2E');
+ await page.getByRole('option',{name:/Registro selecionado E2E Busca direta.*direta@e2e\.example/}).click();
+ await expect(page.getByRole('heading',{name:'Editar registro · Leads'})).toBeVisible();
+ await expect(page.getByLabel('Nome')).toHaveValue('Registro selecionado E2E');
+ await page.getByRole('button',{name:'Cancelar'}).click();
+ await page.getByRole('button',{name:'Relatórios',exact:true}).click();
+ await page.getByLabel('Domínio do relatório').selectOption('Vendas');
+ await page.getByLabel('Período do relatório').selectOption('all');
+ await page.getByRole('button',{name:'Detalhar Proposta'}).click();
+ await expect(page.getByRole('heading',{name:'Detalhamento: Proposta'})).toBeVisible();
+ await expect(page.getByText('Orbe Consultoria')).toBeVisible();
 });

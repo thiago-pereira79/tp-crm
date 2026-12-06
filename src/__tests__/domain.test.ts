@@ -5,7 +5,7 @@ import { searchOpportunities, sumOpportunityValues } from '../domain';
 import { convertLeadToContact, demoCoreData } from '../core';
 import { crmDb, initializeCoreDatabase, saveCoreDatabase } from '../database';
 import { calculateChurnRate, calculateCsat, calculateCustomerHealth, calculateMonthlyChurn, calculateNps, type ContractRecord, type SurveyRecord } from '../customerSuccess';
-import { slaDeadline, ticketSlaState, toggleTicketSla } from '../ticketSla';
+import { slaDeadline, ticketSlaState, toggleTicketSla, type SlaPolicy } from '../ticketSla';
 import { calculateLeadScore } from '../leadScoring';
 import { calculateCampaignMetrics, type CampaignRecord } from '../campaigns';
 import { calculateAbc, calculateRfm, filterBySegment, type SegmentCandidate } from '../intelligence';
@@ -15,6 +15,7 @@ import { executeAutomationsForEvent, simulateRule } from '../automationEngine';
 import { evaluateTemporalEvents } from '../automationEngine';
 import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
 import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
+import { eligibleCampaignLeads } from '../campaignAudience';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -101,6 +102,22 @@ describe('ticket SLA rules',()=>{
     expect(resumed.slaPausedMs).toBe(600_000);
     expect(ticketSlaState({...ticket,status:'Resolvido'})).toBe('Resolvido');
   });
+  it('calculates business-hour deadlines across closing time, weekends and configured holidays',()=>{
+    const policy:SlaPolicy={mode:'business',timezone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],startTime:'09:00',endTime:'17:00',holidays:[]};
+    expect(slaDeadline('Alta','2026-12-04T19:00:00.000Z',policy)).toBe('2026-12-07T15:00:00.000Z');
+    expect(slaDeadline('Alta','2026-12-05T15:00:00.000Z',policy)).toBe('2026-12-07T16:00:00.000Z');
+    expect(slaDeadline('Alta','2026-12-04T19:00:00.000Z',{...policy,holidays:['2026-12-07']})).toBe('2026-12-08T15:00:00.000Z');
+    expect(slaDeadline('Normal','2026-12-04T19:00:00.000Z',policy)).toBe('2026-12-07T19:00:00.000Z');
+  });
+  it('pauses and resumes business time and treats the deadline as the breach boundary',()=>{
+    const policy:SlaPolicy={mode:'business',timezone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],startTime:'09:00',endTime:'17:00',holidays:[]};
+    const opened='2026-12-07T12:00:00.000Z',due=slaDeadline('Alta',opened,policy);
+    const paused=toggleTicketSla({...ticket,createdAt:opened,slaMode:'business',slaPolicy:policy,slaDueAt:due},Date.parse('2026-12-07T13:00:00.000Z'),policy);
+    expect(paused.slaRemainingMinutes).toBe(180);
+    const resumed=toggleTicketSla({...ticket,createdAt:opened,slaMode:'business',slaPolicy:policy,slaDueAt:due,...paused},Date.parse('2026-12-08T12:00:00.000Z'),policy);
+    expect(resumed.slaDueAt).toBe('2026-12-08T15:00:00.000Z');
+    expect(ticketSlaState({...ticket,createdAt:opened,slaMode:'business',slaPolicy:policy,slaDueAt:due},Date.parse(due),policy)).toBe('Estourado');
+  });
 });
 
 describe('campaign attribution and lead scoring',()=>{
@@ -121,6 +138,18 @@ describe('campaign attribution and lead scoring',()=>{
     expect(metrics).toMatchObject({leadCount:1,convertedCount:1,opportunityCount:2,revenueCents:500_000,cplCents:100_000,cpaCents:100_000,conversionRate:100,roas:5});
     expect(calculateCampaignMetrics({...campaign,spendCents:0},[],[]).roas).toBeNull();
   });
+});
+
+describe('campaign audiences',()=>{
+ it('computes dynamic segment eligibility without changing single-touch attribution',()=>{
+  const segment={id:'seg',name:'Novos',target:'Leads' as const,logic:'Todas' as const,rules:[{id:'r1',field:'stage',operator:'igual a' as const,value:'Novo'}],createdAt:'2026-01-01',updatedAt:'2026-01-01'};
+  const leads=[...demoCoreData.leads,{id:'l-new',name:'Nova Lead',company:'Exemplo',email:'nova@exemplo.test',source:'Evento',stage:'Novo' as const,owner:'QA'}];
+  const eligible=eligibleCampaignLeads(segment,leads,[],[],'2026-12-06');
+  expect(eligible.map(item=>item.id).sort()).toEqual(['l-2','l-3','l-new']);
+  expect(eligible.every(item=>item.campaignId===undefined)).toBe(true);
+  const edited={...segment,rules:[{...segment.rules[0],value:'Qualificado'}]};
+  expect(eligibleCampaignLeads(edited,leads,[],[],'2026-12-06').map(item=>item.id)).toEqual(['l-1']);
+ });
 });
 
 describe('customer intelligence and safe CSV',()=>{

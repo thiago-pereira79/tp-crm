@@ -25,3 +25,10 @@
 ## Pendentes
 
 Cobertura integral de BI e drill-down, segmentos como audiência de campanha, seleção do registro por busca, importação para outros módulos e todos os gatilhos de insight seguem pendentes. Auditoria ainda não abrange cada operação de todos os domínios; migração de horário comercial para SLA permanece pendente.
+
+
+## Fase 4.3 — regras acrescentadas
+
+- SLA mantém horas corridas por padrão (Alta 4, Normal 8, Baixa 24). A modalidade comercial opcional considera minutos de expediente dentro dos dias da semana configurados e exclui feriados informados no formato ISO `YYYY-MM-DD`. Fuso demonstrativo padrão `America/Sao_Paulo`, expediente padrão 09:00–17:00, segunda a sexta. Prazo vencido é estado violado quando `now >= deadline`; risco é a última hora contabilizada pelo modo do chamado. Pausas preservam os minutos restantes e retomam na próxima janela de expediente. A primeira transição para Em atendimento grava `firstResponseAt` uma única vez e emite `ticket.first-response`. Pausa e retomada emitem eventos, notificações locais e trilha de auditoria. Cada chamado guarda snapshot de modo/calendário; chamados legados sem snapshot mantêm horas corridas. Eventos temporais são avaliados quando o app/módulo abre ou enquanto a tela está em uso; não há processo servidor em background.
+- Público de campanha: elegibilidade corresponde ao resultado corrente do segmento dinâmico sobre leads ativos não convertidos; AND/OR respeita o operador salvo. Ao criar campanha ou trocar o segmento, o conjunto elegível é registrado como participantes naquele momento. Alterações posteriores na base não reescrevem o snapshot; “Atualizar público” requer ação explícita e auditoria. Participação não define `campaignId` nem altera atribuição single-touch, que segue do vínculo do lead/origem.
+- Drill-down de venda usa os mesmos registros e filtro temporal da tabela: etapa usa oportunidades criadas no intervalo; ganho, win rate e forecast seguem suas definições existentes.

@@ -14,6 +14,12 @@ export default defineConfig({
     video: 'retain-on-failure',
     ...devices['Desktop Chrome'],
   },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox-smoke', testMatch: '**/cross-browser.spec.ts', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit-smoke', testMatch: '**/cross-browser.spec.ts', use: { ...devices['Desktop Safari'] } },
+    { name: 'mobile-chromium-smoke', testMatch: '**/cross-browser.spec.ts', use: { ...devices['Pixel 7'] } },
+  ],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',

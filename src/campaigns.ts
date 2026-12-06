@@ -4,7 +4,7 @@ import type { Deal } from './App';
 export const campaignChannels=['E-mail','Conteúdo','Mídia paga','Evento','Indicação','Parceria','Outro'] as const;
 export type CampaignChannel=typeof campaignChannels[number];
 export type CampaignStatus='Planejada'|'Ativa'|'Pausada'|'Concluída';
-export type CampaignRecord={id:string;name:string;channel:CampaignChannel;budgetCents:number;spendCents:number;startDate:string;endDate:string;owner:string;status:CampaignStatus;createdAt:string;archived?:boolean};
+export type CampaignRecord={id:string;name:string;channel:CampaignChannel;budgetCents:number;spendCents:number;startDate:string;endDate:string;owner:string;status:CampaignStatus;createdAt:string;audienceSegmentId?:string;audienceLeadIds?:string[];audienceUpdatedAt?:string;archived?:boolean};
 export type CampaignMetrics={leadCount:number;convertedCount:number;opportunityCount:number;revenueCents:number;cplCents:number|null;cpaCents:number|null;conversionRate:number|null;roas:number|null};
 
 /** Single-touch acquisition attribution: every lead has at most one campaignId; opportunities inherit it only through sourceLeadId. */

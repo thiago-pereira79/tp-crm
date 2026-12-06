@@ -31,3 +31,11 @@
 | Comparação de leads | contagem de `createdAt` na janela atual vs janela anterior igual | Só compara volume, não atribui causalidade |
 
 Dados vazios não recebem valores estimados. Os relatórios atuais não cobrem todos os KPIs do MASTER PROMPT, especialmente coortes, tempo em etapa, win rate por representante, retenção/churn históricos e satisfação por período. Métricas com denominador zero aparecem como —.
+
+
+## Público de campanha e SLA comercial (Fase 4.3)
+
+- **Leads elegíveis:** quantidade de leads ativos e não convertidos que satisfazem agora as condições do segmento associado (combinação AND/OR declarada). Unidade: leads únicos por ID. É calculado dinamicamente.
+- **Participantes:** quantidade de IDs de lead materializados na campanha; muda somente em atualização explícita. Não é equivalente a leads atribuídos, conversões nem leads elegíveis atuais.
+- **Prazo SLA comercial:** 4/8/24 horas de trabalho conforme prioridade; soma minutos de expediente, ignorando dias não configurados e datas da lista manual de feriados. Horizonte de cálculo limitado a 45 dias. Corrido continua sendo padrão.
+- **Drill-down de pipeline:** linhas de oportunidade são filtradas por `createdAt` e etapa (ou status ganho/perdido/aberto, conforme indicador). `createdAt` é proxy temporal pois ainda não há `closedAt`/histórico completo de etapa.

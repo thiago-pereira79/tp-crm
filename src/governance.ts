@@ -1,4 +1,5 @@
 import { crmDb } from './database';
+import type { Table } from 'dexie';
 
 export type EventOrigin='manual'|'automated'|'system';
 export type DomainEventRecord={id:string;type:string;entity:string;recordId:string;occurredAt:string;origin:EventOrigin;actor:string;correlationId:string;payload:Record<string,unknown>;processedAt?:string;depth?:number};
@@ -16,13 +17,17 @@ function safeSnapshot(value:Record<string,unknown>|undefined):Record<string,unkn
  return Object.fromEntries(Object.entries(value).filter(([key])=>!sensitiveKey.test(key)).map(([key,item])=>[key,item&&typeof item==='object'&&!Array.isArray(item)?safeSnapshot(item as Record<string,unknown>):item]));
 }
 export type NewDomainEvent=Omit<DomainEventRecord,'id'|'occurredAt'|'correlationId'|'payload'|'depth'|'processedAt'>&{id?:string;occurredAt?:string;correlationId?:string;payload?:Record<string,unknown>;before?:Record<string,unknown>;after?:Record<string,unknown>;changedFields?:string[];result?:'success'|'failure';error?:string;depth?:number};
-/** Persists an event and its audit entry together. Call only after the business mutation has succeeded. */
-export async function recordDomainEvent(input:NewDomainEvent):Promise<DomainEventRecord>{
+/** Atomically applies a local mutation and persists its corresponding domain event and audit record. */
+export async function persistDomainMutation<T>(input:NewDomainEvent,tables:Table[],mutation:()=>Promise<T>):Promise<{event:DomainEventRecord;result:T}>{
  const occurredAt=input.occurredAt??new Date().toISOString();
  const event:DomainEventRecord={id:input.id??id(),type:input.type,entity:input.entity,recordId:input.recordId,occurredAt,origin:input.origin,actor:input.actor,correlationId:input.correlationId??id(),payload:safeSnapshot(input.payload)??{},depth:input.depth??0};
  const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
- await crmDb.transaction('rw',crmDb.domainEvents,crmDb.auditLogs,async()=>{await crmDb.domainEvents.add(event);await crmDb.auditLogs.add(audit)});
- return event;
+ const result=await crmDb.transaction('rw',[...tables,crmDb.domainEvents,crmDb.auditLogs],async()=>{const value=await mutation();await crmDb.domainEvents.add(event);await crmDb.auditLogs.add(audit);return value});
+ return {event,result};
+}
+/** Persists an event and audit entry together after an already-successful mutation. */
+export async function recordDomainEvent(input:NewDomainEvent):Promise<DomainEventRecord>{
+ return (await persistDomainMutation(input,[],async()=>undefined)).event;
 }
 export async function dispatchDomainEventOnce(input:NewDomainEvent,key:string):Promise<DomainEventRecord|undefined>{
  const occurredAt=input.occurredAt??new Date().toISOString();
@@ -50,6 +55,8 @@ export async function seedAutomationRules():Promise<void>{
   {id:'auto-customer-inactive',name:'Cliente sem interação recente',description:'Cliente sem interação por 30 dias gera lembrete.',trigger:'customer.no-recent-interaction',logic:'AND',conditions:[],actions:[{type:'CreateNotification',title:'Contato pendente: {{name}}',message:'Cliente sem interação registrada há 30 dias.',owner:'{{owner}}'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
   {id:'auto-contract-renewal',name:'Lembrete de renovação',description:'Contrato próximo da renovação gera notificação.',trigger:'contract.renewal-soon',logic:'AND',conditions:[],actions:[{type:'CreateNotification',title:'Renovação próxima: {{name}}',message:'Contrato vence em breve.'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
   {id:'auto-sla-risk',name:'SLA próximo do vencimento',description:'Chamado em risco gera notificação ao responsável.',trigger:'ticket.sla-risk',logic:'AND',conditions:[],actions:[{type:'CreateNotification',title:'SLA em risco: {{name}}',message:'Chamado próximo do vencimento.',owner:'{{owner}}'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
+  {id:'auto-sla-paused',name:'Confirmação de pausa do SLA',description:'Pausa do relógio gera notificação local ao responsável.',trigger:'ticket.sla-paused',logic:'AND',conditions:[],actions:[{type:'CreateNotification',title:'SLA pausado: {{name}}',message:'O relógio do SLA foi pausado.',owner:'{{owner}}'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
+  {id:'auto-sla-resumed',name:'Confirmação de retomada do SLA',description:'Retomada do relógio gera notificação local ao responsável.',trigger:'ticket.sla-resumed',logic:'AND',conditions:[],actions:[{type:'CreateNotification',title:'SLA retomado: {{name}}',message:'O relógio do SLA foi retomado.',owner:'{{owner}}'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
   {id:'auto-sla-escalation',name:'Escalonamento demonstrativo de SLA',description:'Violação de SLA registra escalonamento local.',trigger:'ticket.sla-breached',logic:'AND',conditions:[],actions:[{type:'Escalate',title:'Escalonamento de SLA: {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:now,builtIn:true,maxRunsPerDay:100},
  ];
  await crmDb.transaction('rw',crmDb.automationRules,crmDb.metadata,async()=>{for(const rule of defaults)if(!await crmDb.automationRules.get(rule.id))await crmDb.automationRules.add(rule);await crmDb.metadata.put({key:'automation-seed-v1',value:'1'})});

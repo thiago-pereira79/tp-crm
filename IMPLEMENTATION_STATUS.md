@@ -2,7 +2,7 @@
 
 ## Continuidade da Fase 4 — 6 de dezembro de 2026
 
-Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27f6` e `4c71523`. A árvore desta etapa parte do commit local de controles de SLA. Nenhum remoto, push ou publicação foi configurado.
+Baseline real: HEAD `5cb4247`; o histórico local contém `eb1e960`, `5ca27f6`, `4c71523`, `c62aa7f` e `5cb4247`. O diretório de trabalho foi limpo antes das alterações desta sessão. Não há remoto configurado, push ou publicação.
 
 ## Fase 4.2 — blocos A e B implementados; evidências funcionais executadas
 
@@ -13,7 +13,7 @@ Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27
 - Gatilhos integrados para criação/alteração/conversão de lead e mudança/fechamento de oportunidade, atividades, chamados, ações de SLA e avaliação temporal na abertura. Signals temporais deduplicados: atividade vencida, SLA em risco/violado, oportunidade aberta há 14 dias, cliente em risco/sem interação recente e renovação em até 30 dias.
 - IndexedDB schema v6 adiciona eventos, auditoria, notificações, regras e execuções; sem remover tabelas v4/v5.
 - Eventos de domínio e auditoria são locais e demonstrativos, não imutáveis. O log do evento ocorre após a persistência do registro nas telas existentes; ações automatizadas com run/auditoria/notificação/atividade são transacionais.
-- Horário comercial de SLA continua pendente; a janela de risco padrão é a última hora antes do prazo, mantendo os limites corridos de 4h/8h/24h.
+- O padrão do SLA continua em horas corridas (alta 4h, normal 8h, baixa 24h); risco é a última hora antes do prazo. A Fase 4.3 adiciona modalidade comercial configurável, com política congelada no chamado quando aberto.
 
 ## Fase 4.2 — bloco C implementado e validado
 
@@ -29,7 +29,7 @@ Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27
 - Relatórios locais por domínio: aquisição/campanhas com single-touch, vendas, forecast ponderado demonstrativo, atendimento/SLA atual, pedidos concluídos e governança/produtividade; filtro de período, comparação de contagem de leads e exportação CSV.
 - Central de insights por regras locais: lead quente sem atividade, oportunidade aberta há 14 dias (proxy por data de criação), atividades vencidas, cliente em risco usando o mesmo cálculo do Customer Success e achados da Data Quality. Criação de tarefa é confirmada e registra atividade/evento/auditoria em transação.
 - Busca global acento/caixa-insensível para leads, contatos, empresas, oportunidades, atividades, tickets, contratos, campanhas e segmentos; agrupamento, Ctrl/Cmd+K, Escape e filtro de categoria por perfil demonstrativo.
-- Limites: BI não contempla todas as métricas e coortes do prompt; busca navega ao módulo sem selecionar o registro em todas as telas; insights de campanha e SLA e criação de tarefa por insight ainda não têm E2E específico. Horário comercial de SLA e instrumentação total de auditoria continuam pendentes.
+- Limites mantidos: BI e insights cobrem apenas subconjuntos documentados; instrumentação de auditoria em Customer Success, oportunidades e outros módulos ainda não é transversal; busca direta foi validada para atividade e lead, mas não em todas as entidades/perfis. A Fase 4.3 adiciona audiências de campanhas, SLA comercial e drill-down de vendas.
 
 ### Implementado nesta etapa
 
@@ -60,6 +60,20 @@ As fases de fundação, CRM Core, Customer Success e SLA preservam o histórico 
 - `npm run build`: passou em ES2020; entrada JS 449,07 kB minificada (130,72 kB gzip); gráfico lazy 409,71 kB (116,99 kB gzip).
 - `npm audit`: 0 vulnerabilidades.
 - `git diff --check`: passou. Preview de produção em `http://127.0.0.1:4174/` respondeu HTTP 200; JS/CSS referenciados também HTTP 200 com caminhos relativos. O workflow remoto do GitHub Pages não foi executado.
-- Commit local: `718c661` — `feat: add data governance and CRM intelligence`.
+- Commit local: `5cb4247` — `feat: add data governance and CRM intelligence`.
 
 Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação e validação permanecem estados distintos.
+
+
+## Fase 4.3 — consolidação funcional executada
+
+- Blocos trabalhados: integração de público de campanha com segmentos dinâmicos; SLA comercial opcional, pausa/retomada com notificações e primeira resposta auditada; mutações de atividade/chamado e gestão de regras/notificações com evento e auditoria transacionais; busca direta para registro em módulos compatíveis; drill-down de alguns relatórios de vendas.
+- Campanhas: elegibilidade é recalculada sobre os leads correntes; participantes ficam materializados na criação/edição que altera o segmento ou após atualização explícita. O snapshot não muda a atribuição single-touch nem os resultados históricos. E2E validou 3 elegíveis/participantes, base alterada para 4 elegíveis sem alterar snapshot, atualização confirmada e trilha.
+- SLA: padrão segue corrido; modo comercial configurável permite fuso IANA, dias da semana, expediente e feriados. Chamados novos guardam modalidade/calendário e prazo; chamados anteriores preservam modo legado e prazo. Eventos de risco/violação temporais são deduplicados e avaliados na abertura e enquanto o módulo está aberto, sem serviço em background. E2E validou persistência da configuração; Vitest validou sexta-feira, fim de semana, feriado, pausa/retomada e limite de violação.
+- Busca: resultados selecionados agora passam a abrir/filtrar/realçar registro nos módulos Core, Operações, Campanhas, Segmentos e Pipeline; E2E validou abertura de lead e linhas de atividade. Não há drawer em todos os módulos.
+- BI: drill-down em vendas lista oportunidades efetivamente incluídas por etapa/período e permite navegar ao registro; não cobre todos os indicadores/domínios nem todas as permissões solicitadas.
+- Auditoria: operações de campanha, atualização de segmento, configurações de SLA, regras de automação, leitura coletiva/individual de notificações e CRUD/status de atividades/chamados estão registradas na mesma transação da alteração. Outros módulos ainda persistem mudanças antes de emitirem eventos, portanto auditoria global permanece parcial.
+- Validação corrente: `npm ci` passou (183 pacotes adicionados, 184 auditados); typecheck passou; lint passou após repetição sequencial (a primeira execução em paralelo com Playwright falhou ao percorrer `test-results` temporário); Vitest 26/26; Chromium E2E 16/16; execução multi-browser: 18 passaram e Firefox bloqueou antes da aplicação por `Could not find profile folder`; WebKit e Chromium mobile smoke passaram; build passou (JS principal 470,32 kB minificado/135,92 kB gzip, gráfico lazy 409,71 kB/116,99 kB); npm audit 0 vulnerabilidades; `git diff --check` passou. Preview de produção verificado por navegador em `127.0.0.1:4174`: login, configuração de SLA, busca global e console sem erros.
+- A suíte multi-browser completa permanece bloqueada pelo launch do Firefox do ambiente; não declarar Firefox validado. O build principal cresceu em relação ao checkpoint anterior (449,07 kB → 470,32 kB min; 130,72 kB → 135,92 kB gzip). Não foi feita otimização específica nesta etapa.
+- Commit local desta sessão: `fix: consolidate CRM integrations and business-hour SLA`; árvore limpa. Sem remoto, push ou publicação.
+- Pendente: cobertura BI e insights total, auditoria transversal completa, testes de acesso direto para todas as entidades, internacionalização pt-BR/en/es, temas, backup/restauração, configuração central completa, demo guiada, WCAG 2.2 AA, matriz de viewports, performance/Lighthouse e Firefox. A Fase 4 e Fase 5 não estão concluídas.

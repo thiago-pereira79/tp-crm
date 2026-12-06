@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { searchOpportunities, sumOpportunityValues } from '../domain';
 import { convertLeadToContact, demoCoreData } from '../core';
@@ -12,6 +13,8 @@ import { buildCsv, escapeCsvCell } from '../csv';
 import { recordDomainEvent, type AutomationRule } from '../governance';
 import { executeAutomationsForEvent, simulateRule } from '../automationEngine';
 import { evaluateTemporalEvents } from '../automationEngine';
+import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
+import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -177,5 +180,35 @@ describe('domain events, audit, and workflow engine',()=>{
   expect(await crmDb.domainEvents.count()).toBe(count);
   expect(await crmDb.notifications.count()).toBe(notifications);
   await crmDb.delete();
+ });
+});
+
+describe('data quality, controlled merge, and CSV import',()=>{
+ it('parses UTF-8 BOM, delimiters, quotes, and line breaks',()=>{
+  const parsed=parseCsv('\uFEFFNome;Empresa;Origem\r\n"Ana; Maria";"Acme\nBrasil";Site\r\n');
+  expect(parsed.delimiter).toBe(';');expect(parsed.headers).toEqual(['Nome','Empresa','Origem']);expect(parsed.rows[0]).toEqual(['Ana; Maria','Acme\nBrasil','Site']);expect(parsed.errors).toHaveLength(0);
+ });
+ it('reports record quality denominators and separates exact duplicates from company-name suspicions',()=>{
+  const leads=[{id:'l1',name:'Ana',company:'Acme',email:'bad-email',source:'',stage:'Novo' as const,owner:''},{id:'l2',name:'Ana 2',company:'Acme',email:'bad-email',source:'Site',stage:'Novo' as const,owner:'QA'}];
+  const companies=[{id:'c1',name:'Café Norte',segment:'',owner:'QA'},{id:'c2',name:'Cafee Norte',segment:'Tecnologia',owner:'QA'}];
+  const quality=calculateDataQuality({leads,contacts:[],companies,opportunities:[],activities:[],tickets:[],contracts:[],orders:[],surveys:[],profiles:[],today:'2026-12-06'});
+  expect(quality.completeness).toBeLessThan(100);expect(quality.validity).toBe(0);expect(quality.denominators.requiredFields).toBe(16);expect(quality.issues.some(item=>item.category==='Sem origem')).toBe(true);
+  const duplicates=findDuplicateCandidates({leads,contacts:[],companies});expect(duplicates.some(item=>item.kind==='leads'&&item.confidence==='Confirmada')).toBe(true);expect(duplicates.some(item=>item.kind==='companies'&&item.confidence==='Suspeita')).toBe(true);
+ });
+ it('imports valid CSV rows, skips duplicates, and writes one audit record transactionally',async()=>{
+  await crmDb.delete();await crmDb.open();const parsed=parseCsv('Nome,Empresa,E-mail,Origem,Responsável\nNova Pessoa,Acme,nova@acme.example,Site,QA\nNova Pessoa,Acme,nova@acme.example,Site,QA');
+  const mapping={name:'Nome',company:'Empresa',email:'E-mail',source:'Origem',owner:'Responsável'};const existing={leads:[],contacts:[],companies:[]};const preview=previewCsvImport('Leads',parsed,mapping,existing);
+  expect(preview).toMatchObject({ready:1,duplicates:1,invalid:0});const result=await importCsvPreview('Leads',preview,existing,'QA');expect(result).toMatchObject({processed:2,imported:1,ignored:1,rejected:0});expect(await crmDb.leads.count()).toBe(1);expect(await crmDb.auditLogs.count()).toBe(1);await crmDb.delete();
+ });
+ it('merges company relationships atomically and keeps an audit trail',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.companies.bulkAdd([{id:'c-main',name:'Atlas',segment:'Tech',owner:'QA'},{id:'c-dup',name:'Atlas',segment:'Services',owner:'Other'}]);
+  await crmDb.contacts.add({id:'contact-move',name:'Ana',email:'ana@example.test',companyId:'c-dup',role:'',owner:'QA'});await crmDb.orders.add({id:'order-move',companyId:'c-dup',number:'1',totalCents:100,orderDate:'2026-01-01',status:'Concluído'});await crmDb.activities.add({id:'activity-move',title:'Call',kind:'Ligação',dueAt:'2026-01-01',related:'Atlas',companyId:'c-dup',owner:'QA',status:'Pendente'});
+  await mergeDuplicateRecords('companies','c-main','c-dup',{name:'Atlas Central',segment:'Tech',owner:'QA'});
+  expect(await crmDb.companies.get('c-dup')).toBeUndefined();expect((await crmDb.contacts.get('contact-move'))?.companyId).toBe('c-main');expect((await crmDb.orders.get('order-move'))?.companyId).toBe('c-main');expect((await crmDb.activities.get('activity-move'))?.companyId).toBe('c-main');expect((await crmDb.auditLogs.toArray())[0].action).toBe('records.merged');await crmDb.delete();
+ });
+ it('upgrades representative v4 and v5 IndexedDB files without deleting records',async()=>{
+  const v4={leads:'&id, name, company, email, stage, owner, archived, campaignId, segment, interest',companies:'&id, name, segment, owner, archived',contacts:'&id, name, email, companyId, owner, archived',opportunities:'&id, company, stage, owner, createdAt, sourceLeadId',activities:'&id, title, kind, dueAt, companyId, leadId, related, owner, status',tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',contracts:'&id, companyId, renewalDate, status',orders:'&id, companyId, orderDate, status',surveys:'&id, companyId, contactId, kind, createdAt',campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',metadata:'&key'};
+  const v5={...v4,segments:'&id, target, createdAt, updatedAt'};
+  for(const [version,schema] of [[4,v4],[5,v5]] as const){await crmDb.delete();const old=new Dexie('tp-crm-local');old.version(version).stores(schema);await old.open();await old.table('leads').put({id:'legacy-v'+version,name:'Legado '+version,company:'Compatibilidade',email:'legacy'+version+'@example.test',source:'Migração',stage:'Novo',owner:'QA'});if(version===5)await old.table('segments').put({id:'legacy-segment',target:'Leads',createdAt:'2026-01-01',updatedAt:'2026-01-01'});old.close();await crmDb.open();expect((await crmDb.leads.get('legacy-v'+version))?.name).toBe('Legado '+version);expect(crmDb.tables.map(table=>table.name)).toContain('domainEvents');if(version===5)expect(await crmDb.segments.get('legacy-segment')).toBeDefined();await crmDb.delete()}
  });
 });

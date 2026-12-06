@@ -11,18 +11,18 @@ async function enterDemo(page: import('@playwright/test').Page, role = 'Administ
 
 test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
   const cases = [
-    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações', 'Auditoria', 'Notificações']],
-    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Campanhas', 'Inteligência', 'Relatórios', 'Notificações']],
-    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Campanhas', 'Inteligência', 'Relatórios', 'Auditoria', 'Notificações']],
+    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Insights', 'Relatórios', 'Automações', 'Auditoria', 'Notificações', 'Qualidade de dados']],
+    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Campanhas', 'Inteligência', 'Insights', 'Relatórios', 'Notificações']],
+    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Campanhas', 'Inteligência', 'Insights', 'Relatórios', 'Auditoria', 'Notificações', 'Qualidade de dados']],
     ['Consultor comercial', ['Leads', 'Contatos', 'Oportunidades', 'Pipeline', 'Atividades', 'Notificações']],
-    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Relatórios', 'Notificações']],
+    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Insights', 'Relatórios', 'Notificações']],
     ['Analista de atendimento', ['Contatos', 'Atividades', 'Atendimento', 'Notificações']],
   ] as const;
   await enterDemo(page);
   for (const [role, visible] of cases) {
     await page.getByLabel('Trocar perfil demonstrativo').selectOption(role);
     await expect(page.getByLabel('Trocar perfil demonstrativo')).toHaveValue(role);
-    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações', 'Auditoria', 'Notificações']) {
+    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Insights', 'Relatórios', 'Automações', 'Auditoria', 'Notificações','Qualidade de dados']) {
       const button = page.locator('nav').getByRole('button', { name: module, exact: true });
       if ((visible as readonly string[]).includes(module)) await expect(button).toBeVisible();
       else await expect(button).toHaveCount(0);
@@ -30,6 +30,35 @@ test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'Sair da demonstração' }).click();
   await expect(page.getByRole('heading', { name: 'Acesse o workspace' })).toBeVisible();
+});
+
+test('busca global navega por teclado, ignora acentos e respeita perfis',async({page})=>{
+ await enterDemo(page,'Analista de CRM',true);
+ await page.keyboard.press('Control+k');
+ const input=page.getByRole('textbox',{name:'Buscar em todos os módulos'});
+ await expect(input).toBeFocused();
+ await input.fill('solucoes');
+ await expect(page.getByRole('option',{name:/Vertex Soluções/}).first()).toBeVisible();
+ await page.getByRole('option',{name:/Vertex Soluções/}).first().click();
+ await expect(page.getByRole('heading',{name:'Contatos'})).toBeVisible();
+ await page.keyboard.press('Control+k');
+ await page.getByRole('textbox',{name:'Buscar em todos os módulos'}).fill('Contrato');
+ await expect(page.getByText('Nenhum registro encontrado.')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('dialog',{name:'Busca global'})).toHaveCount(0);
+});
+
+test('relatórios e insights usam registros e exportam indicadores filtrados',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Relatórios',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Relatórios e BI'})).toBeVisible();
+ await page.getByLabel('Domínio do relatório').selectOption('Aquisição');
+ await expect(page.getByRole('columnheader',{name:'FONTE / CRITÉRIO'})).toBeVisible();
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Exportar CSV'}).click();
+ expect((await download).suggestedFilename()).toContain('.csv');
+ await page.getByRole('button',{name:'Insights',exact:true}).click();
+ await expect(page.getByText('insights baseados nos dados locais')).toBeVisible();
 });
 
 test('converte lead em contato ligado à empresa e mantém dados após recarga', async ({ page }) => {
@@ -228,4 +257,44 @@ test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao reca
   await page.getByRole('button',{name:'Automações',exact:true}).click();
   await expect(page.getByText('Primeiro contato',{exact:true}).first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('importação CSV valida, ignora duplicado e persiste auditoria',async({page})=>{
+  page.on('dialog',dialog=>dialog.accept());
+  await enterDemo(page,'Administrador',true);
+  await page.getByRole('button',{name:'Qualidade de dados',exact:true}).click();
+  await page.getByRole('tab',{name:'Importação'}).click();
+  await page.getByLabel('Arquivo CSV').setInputFiles({name:'leads.csv',mimeType:'text/csv',buffer:Buffer.from('Nome,Empresa,E-mail,Origem,Responsável\nLead CSV E2E,Empresa CSV,csv@e2e.example,Site,Mariana Costa\nLead CSV duplicado,Empresa CSV,csv@e2e.example,Site,Mariana Costa','utf8')});
+  await expect(page.getByText('Duplicados',{exact:false}).last()).toBeVisible();
+  await expect(page.getByText('Prontos',{exact:false}).last()).toContainText('1');
+  await page.getByRole('button',{name:'Confirmar importação'}).click();
+  await expect(page.getByText(/2 processados · 1 importados · 1 ignorados · 0 rejeitados/)).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByText('csv.imported')).toBeVisible();
+  await page.getByRole('button',{name:'Leads',exact:true}).click();
+  await expect(page.getByRole('row',{name:/Lead CSV E2E/})).toBeVisible();
+});
+
+test('mesclagem confirmada preserva registro principal e gera trilha',async({page})=>{
+  page.on('dialog',dialog=>dialog.accept());
+  await enterDemo(page,'Administrador',true);
+  await page.getByRole('button',{name:'Empresas',exact:true}).click();
+  for(const company of ['Café Central','Cafe Central']){
+    await page.getByRole('button',{name:'Novo registro'}).click();
+    await page.getByLabel('Empresa',{exact:true}).fill(company);
+    await page.getByLabel('Segmento').fill('Serviços');
+    await page.getByLabel('Responsável').fill('Mariana Costa');
+    await page.getByRole('button',{name:'Salvar'}).click();
+  }
+  await page.getByRole('button',{name:'Qualidade de dados',exact:true}).click();
+  await page.getByRole('tab',{name:'Mesclagem'}).click();
+  await expect(page.getByText('Confirmada',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Comparar'}).first().click();
+  await expect(page.getByRole('heading',{name:'Comparar e mesclar'})).toBeVisible();
+  await page.getByRole('button',{name:'Confirmar mesclagem'}).click();
+  await expect(page.getByText('Registros mesclados e auditados')).toBeVisible();
+  await page.getByRole('button',{name:'Empresas',exact:true}).click();
+  await expect(page.getByRole('row',{name:/Central/})).toHaveCount(1);
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByText('records.merged')).toBeVisible();
 });

@@ -4,7 +4,7 @@
 
 Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27f6` e `4c71523`. A árvore desta etapa parte do commit local de controles de SLA. Nenhum remoto, push ou publicação foi configurado.
 
-## Fase 4.2 — blocos A e B implementados e validados
+## Fase 4.2 — blocos A e B implementados; evidências funcionais executadas
 
 - Camada local de eventos de domínio e auditoria, com dados anteriores/posteriores, campos alterados, origem, usuário demonstrativo, correlação e filtragem de chaves sensíveis.
 - Motor de workflows com regras demonstrativas editáveis, AND/OR, operadores tipados, múltiplas ações, ativar/desativar/duplicar/arquivar, simulação sem efeitos, execução manual e histórico.
@@ -14,6 +14,22 @@ Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27
 - IndexedDB schema v6 adiciona eventos, auditoria, notificações, regras e execuções; sem remover tabelas v4/v5.
 - Eventos de domínio e auditoria são locais e demonstrativos, não imutáveis. O log do evento ocorre após a persistência do registro nas telas existentes; ações automatizadas com run/auditoria/notificação/atividade são transacionais.
 - Horário comercial de SLA continua pendente; a janela de risco padrão é a última hora antes do prazo, mantendo os limites corridos de 4h/8h/24h.
+
+## Fase 4.2 — bloco C implementado e validado
+
+- Central Data Quality com completude, unicidade, validade, consistência e atualização; denominadores e regras aparecem na interface e nos documentos.
+- Ocorrências de campos ausentes, e-mail inválido, origem/responsável ausente, empresa sem contato, interação antiga, atividade vencida, oportunidade sem follow-up e relações órfãs/inconsistentes, com navegação ao módulo de correção.
+- Duplicidades confirmadas por e-mail/nome normalizado e suspeitas de empresa por similaridade ≥90% e <100%, diferenciadas visualmente.
+- Mesclagem manual com escolha do principal, seleção campo a campo, prévia de relacionamentos, confirmação e transação que move FKs de atividades, oportunidades, contatos, tickets, pedidos, contratos, pesquisas, leads e Customer Profile; evento/auditoria são gravados na mesma transação.
+- Importação de Leads, Contatos e Empresas por CSV: até 5 MB, UTF-8/BOM, delimitador detectado (vírgula, ponto e vírgula ou tab), aspas e novas linhas, mapeamento de coluna, prévia, validação, modelo, confirmação e relatório. Política explícita: ignorar duplicados, rejeitar inválidos e não atualizar registros existentes. Inserções e auditoria são atômicas.
+- Migrações de IndexedDB v4 e v5 exercitadas com fixtures e dados retidos ao abrir o schema v6.
+
+## Fase 4.2 — blocos D e E implementados parcialmente
+
+- Relatórios locais por domínio: aquisição/campanhas com single-touch, vendas, forecast ponderado demonstrativo, atendimento/SLA atual, pedidos concluídos e governança/produtividade; filtro de período, comparação de contagem de leads e exportação CSV.
+- Central de insights por regras locais: lead quente sem atividade, oportunidade aberta há 14 dias (proxy por data de criação), atividades vencidas, cliente em risco usando o mesmo cálculo do Customer Success e achados da Data Quality. Criação de tarefa é confirmada e registra atividade/evento/auditoria em transação.
+- Busca global acento/caixa-insensível para leads, contatos, empresas, oportunidades, atividades, tickets, contratos, campanhas e segmentos; agrupamento, Ctrl/Cmd+K, Escape e filtro de categoria por perfil demonstrativo.
+- Limites: BI não contempla todas as métricas e coortes do prompt; busca navega ao módulo sem selecionar o registro em todas as telas; insights de campanha e SLA e criação de tarefa por insight ainda não têm E2E específico. Horário comercial de SLA e instrumentação total de auditoria continuam pendentes.
 
 ### Implementado nesta etapa
 
@@ -28,7 +44,7 @@ Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27
 
 ### Ainda pendente
 
-Blocos C–E seguem pendentes: Data Quality e deduplicação com mesclagem controlada; importação CSV (a exportação existe); BI abrangente com filtros/drill-down para todos os domínios; central de insights; busca global. Também pendem segmentos utilizáveis diretamente como público de campanha; integração completa da auditoria a todos os registros de CS/campanhas; horário comercial de SLA; configurações, backup/restauração, i18n, tema, demonstração guiada, auditoria de acessibilidade, matriz de viewports, Firefox/WebKit e validação de performance. Consulte a [matriz](docs/TRACEABILITY_MATRIX.md).
+Pendem BI integral e drill-down por registro, segmentos utilizáveis diretamente como público de campanha, instrumentação completa da auditoria em CS/campanhas, ações e insights adicionais, horário comercial de SLA, configurações, backup/restauração, i18n, temas, demonstração guiada, auditoria de acessibilidade, matriz de viewports, Firefox/WebKit e validação de performance. Consulte a [matriz](docs/TRACEABILITY_MATRIX.md).
 
 ## Checkpoint anterior
 
@@ -39,10 +55,11 @@ As fases de fundação, CRM Core, Customer Success e SLA preservam o histórico 
 - `npm ci`: passou; 184 pacotes auditados, aviso informativo de install-script bloqueado para `fsevents`.
 - `npm run typecheck`: passou no conjunto final.
 - `npm run lint`: passou no conjunto final.
-- `npm run test`: passou, 1 arquivo / 18 testes Vitest, incluindo eventos/auditoria, simulação, idempotência e dedupe temporal.
-- `npm run test:e2e`: 8 testes Playwright Chromium passaram, incluindo lead quente→atividade/notificação, persistência e consulta da auditoria.
-- `npm run build`: passou em ES2020. Entrada 400,92 kB minificada (117,85 kB gzip); gráfico lazy 409,71 kB (116,99 kB gzip).
+- `npm run test`: passou, 1 arquivo / 23 testes Vitest, incluindo auditoria, automação, qualidade, mesclagem, CSV e migrações v4/v5.
+- `npm run test:e2e`: última execução, 12 testes Playwright Chromium aprovados, cobrindo lead quente→atividade/notificação, importação CSV, mesclagem manual, auditoria, busca global, filtros de permissão e relatório/exportação.
+- `npm run build`: passou em ES2020; entrada JS 449,07 kB minificada (130,72 kB gzip); gráfico lazy 409,71 kB (116,99 kB gzip).
 - `npm audit`: 0 vulnerabilidades.
-- A compilação usa `base: './'`; preview local disponível em `http://127.0.0.1:4174/`. O workflow remoto do GitHub Pages não foi executado.
+- `git diff --check`: passou. Preview de produção em `http://127.0.0.1:4174/` respondeu HTTP 200; JS/CSS referenciados também HTTP 200 com caminhos relativos. O workflow remoto do GitHub Pages não foi executado.
+- Commit local: `718c661` — `feat: add data governance and CRM intelligence`.
 
 Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação e validação permanecem estados distintos.

@@ -1,6 +1,6 @@
 # TP CRM
 
-CRM B2B demonstrativo, local-first, para portfólio profissional. Inclui leads, contatos, empresas, oportunidades/pipeline, atividades, chamados/SLA demonstrativo, Customer Success/Customer 360, campanhas com atribuição single-touch, Lead Score determinístico, segmentação dinâmica, RFM, Curva ABC, workflows locais, notificações e auditoria demonstrativa. Os registros são fictícios e persistem no IndexedDB do navegador. Não informe dados pessoais ou confidenciais.
+CRM B2B demonstrativo, local-first, para portfólio profissional. Inclui leads, contatos, empresas, oportunidades/pipeline, atividades, chamados/SLA demonstrativo, Customer Success/Customer 360, campanhas com atribuição single-touch, Lead Score determinístico, segmentação dinâmica, RFM, Curva ABC, workflows locais, notificações, auditoria demonstrativa, qualidade/importação CSV, relatórios por domínio, insights por regras e busca global. Os registros são fictícios e persistem no IndexedDB do navegador. Não informe dados pessoais ou confidenciais.
 
 ## Execução
 
@@ -31,4 +31,4 @@ Credenciais: `demo@example.com` / `Demo@123`. O botão “Explorar demonstraçã
 
 ## Escopo e estado
 
-Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). A fase 4.2 implementou os blocos A/B parcialmente; Data Quality/mesclagem/importação, BI/insights e busca global permanecem pendentes. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.
+Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). Na Fase 4.2, os blocos A–E têm implementação parcial e evidências por funcionalidade; BI abrangente, integrações de auditoria, horário comercial de SLA, navegação até o registro selecionado e cobertura completa da matriz ainda têm pendências. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.

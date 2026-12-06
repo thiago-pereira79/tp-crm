@@ -17,5 +17,17 @@
 | Frequency RFM | Quantidade de pedidos concluídos na janela | Pedido |
 | Monetary RFM | Soma dos valores dos pedidos concluídos na janela | Pedido, em centavos |
 | Classe ABC | Faixa de receita acumulada dos clientes ordenados | Pedido concluído; cliente que cruza limite fica na classe atual |
+| Completude cadastral | campos preenchidos ÷ campos requeridos (5/lead, 4/contato, 3/empresa) | Registros core ativos; valores vazios contam como ausentes |
+| Unicidade cadastral | e-mails distintos normalizados ÷ e-mails não vazios | Lead convertido excluído do denominador para não penalizar contato criado no próprio fluxo de conversão |
+| Validade cadastral | registros ativos de lead/contato com email válido ÷ registros ativos de lead/contato | E-mail vazio fica no denominador e é inválido; regex local@dominio.tld |
+| Consistência cadastral | referências válidas ÷ relações verificáveis | FK de contato, FKs presentes de atividade/chamado, lead de origem, campanha do lead e FKs de contrato/pedido/pesquisa/perfil; ausentes opcionais são excluídas |
+| Atualização cadastral | leads com atividade/cadastro ≤90 dias + empresas com perfil de interação ≤90 dias ÷ leads+empresas ativos | Datas futuras ou ausentes não são atuais |
+| Win rate do relatório | oportunidades ganhas ÷ (ganhas + perdidas) criadas na janela | Janela usa `createdAt`; sem data de fechamento no schema |
+| Ticket médio ganho | soma dos valores ganhos na janela ÷ número de ganhos na janela | Valor comercial em centavos; não é receita financeira reconhecida |
+| Forecast ponderado | soma de valores abertos × peso da etapa | Pesos demonstrativos: prospecção 15%, qualificação 30%, proposta 50%, negociação 70%; não é previsão estatística |
+| Estado SLA no relatório | contagem de tickets criados no período por estado SLA no momento da consulta | Prazos corridos por prioridade; atual estado, não estado histórico na data de criação |
+| Atividades realizadas | atividades concluídas na janela pela data de conclusão ou vencimento | `completedAt ?? dueAt` |
+| Métricas de campanha em período | leads/oportunidades atribuídos e criados na janela; investimento cadastrado atual | Sem série temporal de investimento; CPL/CPA em janela parcial combinam custo acumulado cadastrado com denominador temporal |
+| Comparação de leads | contagem de `createdAt` na janela atual vs janela anterior igual | Só compara volume, não atribui causalidade |
 
-Os demais KPIs da aplicação continuam como descritos em `src/App.tsx` e não foram uniformizados em um módulo central de BI nesta etapa. Dados vazios não recebem valores estimados.
+Dados vazios não recebem valores estimados. Os relatórios atuais não cobrem todos os KPIs do MASTER PROMPT, especialmente coortes, tempo em etapa, win rate por representante, retenção/churn históricos e satisfação por período. Métricas com denominador zero aparecem como —.

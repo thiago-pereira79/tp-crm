@@ -12,6 +12,7 @@
 | AuditLog | `id`, `entity`, `recordId`, `action`, `occurredAt`, `actor`, `origin`, `result`, `changedFields`, `before`, `after`, `correlationId` | Auditoria ilustrativa, não inviolável; sem credenciais |
 | Notification | `id`, `dedupeKey`, `category`, `priority`, `status`, `createdAt`, `relatedEntity`, `relatedId`, `recipient` | `dedupeKey` impede a mesma execução gerar aviso repetido |
 | AutomationRule | `trigger`, `logic`, `conditions`, `actions`, `active`, `archived`, `maxRunsPerDay` | Regra local com limites configuráveis por registro |
-| AutomationRun | `ruleId`, `eventId`, `status`, `reason`, `actionsApplied`, `correlationId` | Histórico inclui sucesso, falha, simulação ou condição ignorada |
+| AutomationRun | `ruleId`, `eventId`, `status`, `reason`, `actionsApplied`, `correlationId` | Histórico persistido inclui sucesso, falha ou condição ignorada; simulação é somente prévia |
+| CSV import | `target`, totais processados/importados/ignorados/rejeitados, erros por linha em memória da sessão | Evento/auditoria agregado é persistido; o arquivo original e dados de prévia não são armazenados |
 
 Montantes usam centavos inteiros de BRL. CSV é UTF-8 com BOM; células cujo conteúdo começa, após whitespace/controles, com `=`, `+`, `-` ou `@` recebem apóstrofo protetor contra execução como fórmula.

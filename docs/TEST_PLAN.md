@@ -2,13 +2,14 @@
 
 ## Executados nesta etapa
 
-- Vitest: domínio de leads/conversão e persistência; Customer Success/Health Score/churn; SLA; Lead Score; campanhas; RFM/ABC/segmentos; CSV; sanitização de auditoria; simulação sem mutação; idempotência de automação; eventos temporais e deduplicação.
-- Playwright Chromium (8): perfis/permissões; conversão/persistência; oportunidades/dashboard; ticket/SLA; Customer 360; campanha/scoring/conversão; segmentos/RFM/ABC; lead quente→atividade/notificação→reload→auditoria.
+- Vitest (23): domínio de leads/conversão e persistência; Customer Success/Health Score/churn; SLA; Lead Score; campanhas; RFM/ABC/segmentos; CSV escaping/import parsing; qualidade; merge/transações; migrações v4/v5; sanitização de auditoria; simulação sem mutação; idempotência e eventos temporais.
+- Playwright Chromium (12): perfis/permissões; busca global por teclado com acentos e filtro de perfil; relatório com domínio/período/exportação; conversão/persistência; oportunidades/dashboard; ticket/SLA; Customer 360; campanha/scoring/conversão; segmentos/RFM/ABC; lead quente→atividade/notificação→reload→auditoria; CSV import e dedupe; merge e trilha.
 - Build de produção e compatibilidade de `base: './'`.
 
 ## Ainda necessários
 
-- Importação CSV, deduplicação/mesclagem transacional, automações/idempotência, notificações, auditoria, busca e permissões em cada módulo.
+- Fluxos completos de importação CSV e merge para cada entidade; duplicados CSV apenas ignorados na política atual.
+- Automações/idempotência, notificações, auditoria e busca para cada módulo/perfil.
 - Migração IndexedDB em banco legado real e restauração de backup.
 - Falhas simuladas no meio de transações e integridade referencial completa.
 - Browser matrix Firefox/WebKit, viewports móveis/tablet, acessibilidade WCAG e performance em hardware modesto.

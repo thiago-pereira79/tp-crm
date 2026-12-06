@@ -1,4 +1,4 @@
-# Relatório QA — Fase 4 (escopo parcial)
+# Relatório QA — histórico e execução corrente (Fase 4.2 parcial)
 
 ## Fase 4.2 — blocos A e B
 
@@ -10,11 +10,11 @@
 - Avaliação temporal está limitada ao app/módulo em uso, conforme requisito; sem servidor/background. Horas corridas; janela de risco até 1h. Horário comercial permanece pendente.
 - Pontos encontrados e corrigidos durante esta etapa: imports duplicados no App, seletor E2E ambíguo do sino, limite de overload do Dexie.transaction e parser JSX na tela de edição; validação final passou após correções.
 
-Data Quality/importação, BI/insights e busca global ainda não foram implementados nesta etapa.
+O texto acima registra a execução histórica dos blocos A/B. Os blocos C–E foram acrescentados posteriormente; consulte a execução corrente abaixo.
 
 Executado em `/Users/thiagopereira/Desktop/TP-CRM`, 6 de dezembro de 2026. O relatório distingue os módulos que esta etapa validou das pendências listadas em `IMPLEMENTATION_STATUS.md` e `TRACEABILITY_MATRIX.md`.
 
-## Comandos e resultados
+## Comandos e resultados históricos do checkpoint A/B
 
 - `npm ci`: passou; 183 pacotes adicionados, 184 auditados. Aviso npm: `fsevents@2.3.3` tem install script ainda não aprovado; a instalação concluiu sem erro.
 - `npm run typecheck`: passou.
@@ -30,6 +30,17 @@ A suíte E2E verificou no navegador valores observáveis de leads, oportunidades
 
 As campanhas e oportunidades usadas são registros fictícios locais. O modelo é de atribuição single-touch: campanha do lead e origem da oportunidade; receita soma oportunidades ganhas distintas. Métricas são comerciais, não reconhecimento financeiro.
 
-## Limites desta validação
+## Limites do checkpoint A/B
 
 Playwright foi executado apenas em Chromium. Firefox/WebKit, mobile/tablet, acessibilidade WCAG e performance em dispositivo modesto não foram executados. Não há cobertura nesta etapa de importação CSV, mesclagem de duplicados, automações, notificações persistentes, auditoria transversal, busca global ou BI completo. O fluxo de SLA permanece o previamente validado, em horas corridas; não foi adicionada integração com automação/notificações. O workflow remoto do GitHub Pages não foi executado e não há publicação.
+
+## Execução corrente — blocos C–E
+
+- Histórico local confirmado no início: `eb1e960`, `5ca27f6`, `4c71523` e `c62aa7f`. A árvore estava limpa antes da implementação. `npm ci` foi executado no início: concluiu, apesar do aviso de script opcional de `fsevents` não aprovado; não foram alteradas dependências depois disso.
+- Bloco C: 23 testes Vitest e E2E para CSV/mesclagem/migração v4/v5. O preview CSV trata BOM, delimitador por vírgula/ponto e vírgula/tab, aspas/quebras de linha, tamanho 5 MB e linhas inválidas. Duplicados são ignorados, inválidos rejeitados; atualização de registros existentes não é permitida. Importação + evento/auditoria usa transação. Merge manual e relações conhecidas usam transação local.
+- Blocos D/E: relatórios usam stores IndexedDB atuais, filtro de domínio/período e exportação; busca normaliza acento/caixa, Ctrl/Cmd+K, Escape e categoria por perfil; insights são regras locais documentadas. E2E confirmou navegação de busca, restrição de contrato para Analista de CRM, filtro e download CSV do relatório.
+- Execução final: `npm run typecheck` passou; `npm run lint` passou; `npm run test` passou (1 arquivo, 23 testes); `npm run test:e2e` passou (12 Playwright Chromium); `npm run build` passou em ES2020 (2197 módulos transformados; entrada JS 449,07 kB min / 130,72 kB gzip; gráfico lazy 409,71 kB / 116,99 kB gzip); `npm audit` encontrou 0 vulnerabilidades; `git diff --check` passou.
+- Preview do build em `http://127.0.0.1:4174/`: HTML HTTP 200; paths relativos para JS/CSS carregaram HTTP 200. O build estático usa `base: './'`. `npm ci` havia concluído no início da etapa e o lockfile/dependências não foram modificados depois.
+- Commit local criado após validação: `718c661` (`feat: add data governance and CRM intelligence`). Árvore limpa após o commit. Sem remoto configurado.
+- E2E apenas Chromium; Firefox/WebKit e dispositivos móveis não executados. Nenhuma verificação remota ou publicação foi feita.
+- Limitações: migração v4/v5 coberta por fixtures, sem abrir cópia real de IndexedDB de visitante; horário comercial de SLA pendente; busca navega ao módulo sem selecionar todos os registros; relatórios/insights cobrem subconjunto explícito; busca local síncrona sem debounce; perfil é filtro de UI e não autorização de segurança.

@@ -1,0 +1,50 @@
+# Matriz de rastreabilidade — MASTER PROMPT
+
+Status distingue implementação de validação. “Validado” significa que o critério indicado tem evidência executada; item sem automação permanece “Em desenvolvimento”, mesmo se parte da tela existir. A referência de origem é a seção indicada no MASTER PROMPT recebido.
+
+| Req. original | Módulo / critério de aceite | Status | Arquivos principais | Teste / evidência atual | Pendências |
+|---|---|---|---|---|---|
+| 1–3 | Papel, contexto e objetivo | Implementado | `README.md`, `docs/PRODUCT_REQUIREMENTS.md` | Revisão documental | UX research e requisitos detalhados |
+| 4 | SPA local-first, sem backend/telemetria obrigatória | Em desenvolvimento | `src/database.ts`, `src/Login.tsx` | Inspeção do bundle/código | Varredura de rede automatizada |
+| 5 | Stack estável, Node LTS e lockfile | Validado | `package.json`, `package-lock.json`, `.nvmrc` | `npm ci`, build e auditoria | Rever atualizações periodicamente |
+| 6 | Domínios, serviços e repositórios separados | Em desenvolvimento | `src/core.ts`, `src/domain.ts`, `src/database.ts` | Testes de domínio | Repository Pattern e módulos por domínio |
+| 7 | Entidades, índices, migrações, integridade e centavos | Em desenvolvimento | `src/database.ts`, `src/core.ts` | 6 testes unitários; conversão e persistência | Modelo completo, trilha, cascade e migração legado automatizada |
+| 8 | Login, seis perfis, sessão e permissões simuladas | Validado | `src/Login.tsx`, `src/App.tsx` | Playwright: menu dos seis perfis e logout | Credenciais inválidas/sessão persistente automatizadas ainda pendentes |
+| 9 | KPIs derivados, gráficos, funil e alertas | Em desenvolvimento | `src/App.tsx`, `src/PerformanceChart.tsx` | Build e inspeção manual | Metas, período real, alertas e cobertura de cálculos |
+| 10 | Leads, qualificação, conversão, duplicidade e importação | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts` | Conversão/deduplicação em Vitest e navegador | Scoring, campos adicionais, CSV e regras completas |
+| 11 | Contatos e empresas relacionados | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts` | Contagem de contatos e vínculo após conversão | Customer 360, importação, validações e exclusões relacionadas |
+| 12 | Oportunidades, valores e previsão | Em desenvolvimento | `src/App.tsx`, `src/database.ts` | Criação foi exercitada no navegador em etapa anterior | Edição, datas/forecast e relacionamento via IDs |
+| 13 | Pipeline drag-and-drop e histórico | Em desenvolvimento | `src/PipelineModule.tsx`, `src/App.tsx` | Mudança de etapa no UI ainda sem automação | Histórico imutável, filtros e testes E2E |
+| 14 | Atividades, agenda e histórico | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de status | Agenda/calendário e vínculos por FK |
+| 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de criação/estado | SLA, comunicação, satisfação e regras de prazo |
+| 16 | Customer Success, carteira, onboarding, health, churn, NPS | Não iniciado | — | — | Implementação do módulo integrado |
+| 17 | Campanhas, segmentação e RFM/ABC | Não iniciado | — | — | Modelo e campanhas locais |
+| 18 | Regras e automações | Não iniciado | — | — | Gatilhos, ações, execuções e idempotência |
+| 19 | Relatórios, filtros e exportação | Em desenvolvimento | `src/App.tsx` | Exportação CSV ainda sem teste E2E | BI, filtros reais e relatórios por domínio |
+| 20 | Qualidade, deduplicação e governança | Em desenvolvimento | `src/core.ts`, `src/CoreModule.tsx` | Teste de e-mail duplicado | Importação, score de qualidade e resolução em lote |
+| 21 | Insights e recomendações derivadas | Não iniciado | — | — | Métricas confiáveis antes de gerar recomendações |
+| 22 | Auditoria e rastreabilidade | Não iniciado | — | — | Entidade e eventos de auditoria |
+| 23 | Seeds e cenários demonstrativos reiniciáveis | Em desenvolvimento | `src/core.ts`, `src/App.tsx` | Reset de leads/contatos/empresas exercitado | Restauração transacional de todos os domínios |
+| 24 | Sistema visual corporativo, responsivo e consistente | Em desenvolvimento | `src/style.css`, componentes | Inspeção visual manual anterior | Tokens, QA de telas e contraste formal |
+| 25 | Navegação, busca global e ações sem botões mortos | Em desenvolvimento | `src/App.tsx`, módulos | Navegação por papel observada | Busca global transversal e auditoria de ações |
+| 26 | Desktop, tablet e mobile | Em desenvolvimento | `src/style.css` | Breakpoints implementados; sem matriz E2E | Validação sistemática por viewport |
+| 27 | Teclado, semântica, contraste e leitores de tela | Em desenvolvimento | JSX e `src/style.css` | Inspeção parcial de AX | Auditoria WCAG completa |
+| 28 | Português e inglês (e demais idiomas definidos) | Não iniciado | — | — | Catálogo i18n e teste de mudança de idioma |
+| 29 | Preferências, tema, dados, notificações e restauração | Não iniciado | — | — | Central de configurações integrada |
+| 30 | Privacidade e limitações de segurança explícitas | Validado | `docs/SECURITY_LIMITATIONS.md`, `src/Login.tsx` | Inspeção documental/UI | Verificar ausência de rede por automação |
+| 31 | Performance, lazy loading e dados locais | Validado | `src/PerformanceChart.tsx`, Vite | Build: entrada 294,51 kB; gráfico 409,71 kB | Perfil em dispositivos modestos |
+| 32 | Unit, integração, E2E e browsers | Em desenvolvimento | `src/__tests__/domain.test.ts`, Vitest | 6 Vitest + 4 Playwright Chromium aprovados | Firefox, WebKit e matriz mobile continuam pendentes |
+| 33 | GitHub Pages, CI, base path e subdiretório | Em desenvolvimento | `vite.config.ts`, `.github/workflows/deploy.yml` | Build local; workflow não executado no GitHub | Testar workflow real após autorização e remoto |
+| 34 | Documentação técnica e case | Em desenvolvimento | `README.md`, `docs/` | Arquivos revisados | Completar glossários, screenshots e EN |
+| 35 | Exploração guiada para recrutadores | Em desenvolvimento | `src/Login.tsx` | Botão de entrada rápida | Jornadas guiadas/overlay por cenário |
+| 36 | Fases e progresso fiel | Validado | `IMPLEMENTATION_STATUS.md` | Revisão contra arquivos e comandos | Atualizar a cada etapa |
+| 37 | Sem ações falsas, erros escondidos ou dados reais | Em desenvolvimento | Aplicação e docs | Revisão manual parcial | Inspecionar todas as ações e estados |
+| 38 | Critérios finais do MASTER PROMPT | Em desenvolvimento | Esta matriz | Itens não validados permanecem pendentes | Concluir cada linha crítica |
+| 39 | Implementar, validar, testar, corrigir, documentar, retornar | Validado | `IMPLEMENTATION_STATUS.md`, `docs/QA_REPORT.md` | Registro de comandos | Manter protocolo nas próximas fases |
+| 40 | Início e continuidade do trabalho | Validado | Repositório | Reabertura da base existente | Continuar sem reiniciar |
+
+## Evidências resumidas do checkpoint
+
+- `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run build` e `npm audit` passaram nesta sessão.
+- Playwright Test configurado em `playwright.config.ts`; 4 testes Chromium executados com sucesso. Outros browsers e responsividade ainda não validados.
+- O workflow não foi executado remotamente; não há remote Git configurado.

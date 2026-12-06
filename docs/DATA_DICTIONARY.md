@@ -1,18 +1,12 @@
-# Dicionário de dados atual
+# Dicionário de dados
 
-| Entidade | Campo | Tipo | Regra |
-|---|---|---|---|
-| Lead | id | string | ID local estável |
-| Lead | name, company, email, source, owner | string | Identificação demonstrativa |
-| Lead | stage | Novo, Qualificado ou Convertido | Estado do fluxo local |
-| Company | id, name, segment, owner | string | Empresa fictícia |
-| Contact | id, name, email, role, owner | string | `companyId` referencia Companies |
-| Opportunity | id | number | Timestamp local como ID |
-| Opportunity | value | integer | Centavos de BRL |
-| Opportunity | stage | string | Prospecção, Qualificação, Proposta, Negociação, Ganha ou Perdida |
-| Activity | id, title, kind, dueAt, related, owner | string | Registro de relacionamento |
-| Activity | status | Pendente ou Concluída | Mudança local persistida |
-| Ticket | id, title, customer, assignee | string | Cliente e responsável fictícios |
-| Ticket | priority/status | enum | Baixa/Normal/Alta; Aberto/Em atendimento/Resolvido |
+| Entidade | Campos relevantes | Origem / regra |
+|---|---|---|
+| Lead | `id`, `name`, `company`, `email`, `source`, `owner`, `stage`, `segment`, `companySize`, `role`, `interest`, `campaignId`, `createdAt`, `lastInteractionAt` | Registro local; score é calculado, não armazenado |
+| Campaign | `id`, `name`, `channel`, `budgetCents`, `spendCents`, `startDate`, `endDate`, `owner`, `status`, `archived` | Valores financeiros em centavos; status demonstrativo |
+| Opportunity | `id`, `companyName`, `valueCents`, `stage`, `sourceLeadId` | `sourceLeadId` mantém uma única origem de atribuição |
+| Activity | `id`, `leadId`, `companyId`, `dueAt`, `completedAt`, `status` | Atividade vinculada atualiza engajamento/recência do lead |
+| SavedSegment | `id`, `name`, `target`, `logic`, `rules`, timestamps | Regras serializadas; resultado dinâmico recalculado |
+| Order | `companyId`, `totalCents`, `orderDate`, `status` | RFM e ABC consideram pedidos concluídos |
 
-O schema completo da especificação original (pedidos, CS, campanhas, SLA, auditoria etc.) ainda não foi implementado.
+Montantes usam centavos inteiros de BRL. CSV é UTF-8 com BOM; células cujo conteúdo começa, após whitespace/controles, com `=`, `+`, `-` ou `@` recebem apóstrofo protetor contra execução como fórmula.

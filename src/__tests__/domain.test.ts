@@ -5,6 +5,10 @@ import { convertLeadToContact, demoCoreData } from '../core';
 import { crmDb, initializeCoreDatabase, saveCoreDatabase } from '../database';
 import { calculateChurnRate, calculateCsat, calculateCustomerHealth, calculateMonthlyChurn, calculateNps, type ContractRecord, type SurveyRecord } from '../customerSuccess';
 import { slaDeadline, ticketSlaState, toggleTicketSla } from '../ticketSla';
+import { calculateLeadScore } from '../leadScoring';
+import { calculateCampaignMetrics, type CampaignRecord } from '../campaigns';
+import { calculateAbc, calculateRfm, filterBySegment, type SegmentCandidate } from '../intelligence';
+import { buildCsv, escapeCsvCell } from '../csv';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -90,5 +94,51 @@ describe('ticket SLA rules',()=>{
     expect(resumed.slaDueAt).toBe('2026-12-01T04:10:00.000Z');
     expect(resumed.slaPausedMs).toBe(600_000);
     expect(ticketSlaState({...ticket,status:'Resolvido'})).toBe('Resolvido');
+  });
+});
+
+describe('campaign attribution and lead scoring',()=>{
+  it('scores known firmographic, interest, engagement and recency signals transparently',()=>{
+    const lead={id:'lead-hot',name:'Alex',company:'Acme',email:'alex@acme.example',source:'Evento',stage:'Qualificado' as const,owner:'QA',segment:'Tecnologia',companySize:'Grande (200+)' as const,role:'CEO',interest:'Alto' as const,createdAt:'2026-12-05'};
+    const withoutActivities=calculateLeadScore(lead,[],'2026-12-06');
+    const withActivities=calculateLeadScore(lead,[1,2,3,4].map((_,i)=>({id:`a${i}`,title:'Contato',kind:'Ligação',dueAt:'2026-12-06',related:'Acme',leadId:'lead-hot',owner:'QA',status:'Concluída' as const})),'2026-12-06');
+    expect(withoutActivities.classification).toBe('Quente');
+    expect(withActivities.score).toBe(100);
+    expect(withActivities.score-withoutActivities.score).toBe(15);
+    expect(withActivities.factors.reduce((sum,factor)=>sum+factor.max,0)).toBe(100);
+  });
+  it('attributes unique leads and only won opportunity revenue to one campaign',()=>{
+    const campaign:CampaignRecord={id:'c-1',name:'Aquisição',channel:'Mídia paga',budgetCents:200_000,spendCents:100_000,startDate:'2026-01-01',endDate:'2026-12-31',owner:'QA',status:'Ativa',createdAt:'2026-01-01'};
+    const lead={id:'l-1',name:'Alex',company:'Acme',email:'alex@acme.example',source:'Anúncio',stage:'Convertido' as const,owner:'QA',campaignId:'c-1'};
+    const deal={id:1,company:'Acme',owner:'QA',value:500_000,stage:'Ganha',color:'blue',createdAt:'2026-02-01',sourceLeadId:'l-1'};
+    const metrics=calculateCampaignMetrics(campaign,[lead,lead],[deal,deal,{...deal,id:2,stage:'Proposta'}]);
+    expect(metrics).toMatchObject({leadCount:1,convertedCount:1,opportunityCount:2,revenueCents:500_000,cplCents:100_000,cpaCents:100_000,conversionRate:100,roas:5});
+    expect(calculateCampaignMetrics({...campaign,spendCents:0},[],[]).roas).toBeNull();
+  });
+});
+
+describe('customer intelligence and safe CSV',()=>{
+  const company=(id:string,name:string)=>({id,name,segment:'Tecnologia',owner:'QA'});
+  const order=(id:string,companyId:string,date:string,totalCents:number)=>({id,companyId,number:id,totalCents,orderDate:date,status:'Concluído' as const});
+  it('calculates deterministic RFM scores, tied cohorts, and purchase segments',()=>{
+    const rows=calculateRfm([company('a','Atlas'),company('b','Boreal'),company('c','Cobalto')],[order('1','a','2026-12-01',8000),order('2','a','2026-11-20',7000),order('3','b','2026-12-01',15_000),order('4','c','2025-01-01',1000)],'2026-12-06',365);
+    const atlas=rows.find(row=>row.company.id==='a')!,boreal=rows.find(row=>row.company.id==='b')!,cobalto=rows.find(row=>row.company.id==='c')!;
+    expect(atlas.r).toBe(boreal.r);
+    expect(cobalto.classification).toBe('Inativos');
+    expect(atlas.frequency).toBe(2);
+    expect(atlas.code).toHaveLength(3);
+  });
+  it('places the boundary customer in the class whose limit it crosses',()=>{
+    const rows=calculateAbc([company('a','Atlas'),company('b','Boreal'),company('c','Cobalto')],[order('1','a','2026-12-01',8000),order('2','b','2026-12-01',1500),order('3','c','2026-12-01',500)],'2026-01-01','2026-12-31');
+    expect(rows.map(row=>row.classification)).toEqual(['A','B','C']);
+    expect(rows[0].cumulativeShare).toBe(80);
+  });
+  it('combines live segment conditions with AND/OR and protects exported formulas',()=>{
+    const records=[{id:'1',name:'Lead A',company:'Acme',segment:'Tecnologia',owner:'QA',source:'Site',stage:'Novo',size:'Média',interest:'Alto',campaign:'',score:80,healthScore:0,health:'',purchaseCount:0,revenueCents:0,daysSinceInteraction:3,renewalDays:null,engagementCount:2},{id:'2',name:'Lead B',company:'Boreal',segment:'Serviços',owner:'QA',source:'Evento',stage:'Novo',size:'Pequena',interest:'Baixo',campaign:'',score:35,healthScore:0,health:'',purchaseCount:0,revenueCents:0,daysSinceInteraction:40,renewalDays:null,engagementCount:0}] satisfies SegmentCandidate[];
+    const rules=[{id:'1',field:'score',operator:'maior ou igual' as const,value:'70'},{id:'2',field:'source',operator:'igual a' as const,value:'Evento'}];
+    expect(filterBySegment(records,{rules,logic:'Todas'})).toHaveLength(0);
+    expect(filterBySegment(records,{rules,logic:'Qualquer'})).toHaveLength(2);
+    expect(escapeCsvCell('=1+1')).toBe('"\'=1+1"');
+    expect(buildCsv([['Nome'],['@cmd']])).toContain("'@cmd");
   });
 });

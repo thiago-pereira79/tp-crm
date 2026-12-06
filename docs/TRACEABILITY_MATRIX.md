@@ -8,25 +8,25 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 4 | SPA local-first, sem backend/telemetria obrigatória | Em desenvolvimento | `src/database.ts`, `src/Login.tsx` | Inspeção do bundle/código | Varredura de rede automatizada |
 | 5 | Stack estável, Node LTS e lockfile | Validado | `package.json`, `package-lock.json`, `.nvmrc` | `npm ci`, build e auditoria | Rever atualizações periodicamente |
 | 6 | Domínios, serviços e repositórios separados | Em desenvolvimento | `src/core.ts`, `src/domain.ts`, `src/database.ts` | Testes de domínio | Repository Pattern e módulos por domínio |
-| 7 | Entidades, índices, migrações, integridade e centavos | Em desenvolvimento | `src/database.ts`, `src/core.ts`, `src/customerSuccess.ts` | 9 testes unitários; schema v3 e persistência local exercitada | Modelo completo, trilha, cascade e migração legado automatizada |
+| 7 | Entidades, índices, migrações, integridade e centavos | Em desenvolvimento | `src/database.ts`, `src/core.ts`, `src/campaigns.ts`, `src/intelligence.ts` | Migrações v4/v5; unitários e E2E com persistência de campanhas/segmentos | Integridade referencial global, auditoria transacional, restore e teste de migração de base antiga |
 | 8 | Login, seis perfis, sessão e permissões simuladas | Validado | `src/Login.tsx`, `src/App.tsx` | Playwright: menu dos seis perfis e logout | Credenciais inválidas/sessão persistente automatizadas ainda pendentes |
 | 9 | KPIs derivados, gráficos, funil e alertas | Em desenvolvimento | `src/App.tsx`, `src/PerformanceChart.tsx` | Build e inspeção manual | Metas, período real, alertas e cobertura de cálculos |
-| 10 | Leads, qualificação, conversão, duplicidade e importação | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts` | Conversão/deduplicação em Vitest e navegador | Scoring, campos adicionais, CSV e regras completas |
+| 10 | Leads, qualificação, conversão, duplicidade e importação | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts`, `src/leadScoring.ts` | Lead Score determinístico e conversão exercitados em Vitest/Playwright | Histórico de score, importação CSV e regras completas de validação |
 | 11 | Contatos e empresas relacionados | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts` | Contagem de contatos e vínculo após conversão | Customer 360, importação, validações e exclusões relacionadas |
 | 12 | Oportunidades, valores e previsão | Em desenvolvimento | `src/App.tsx`, `src/database.ts` | Criação foi exercitada no navegador em etapa anterior | Edição, datas/forecast e relacionamento via IDs |
 | 13 | Pipeline drag-and-drop e histórico | Em desenvolvimento | `src/PipelineModule.tsx`, `src/App.tsx` | Mudança de etapa no UI ainda sem automação | Histórico imutável, filtros e testes E2E |
 | 14 | Atividades, agenda e histórico | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de status | Agenda/calendário e vínculos por FK |
 | 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/ticketSla.ts`, `src/database.ts` | Testes de prazo por prioridade, risco/estouro e pausa/retomada; Playwright cria, pausa, retoma e resolve | Horário comercial, escalonamento/notificação automática, CSAT vinculado ao ticket e vínculo de empresa/contato |
 | 16 | Customer Success, carteira, onboarding, health, churn, NPS | Em desenvolvimento | `src/CustomerSuccessModule.tsx`, `src/customerSuccess.ts`, `src/database.ts` | 9 unitários; E2E de Customer 360, onboarding, interação, retenção, contrato, NPS e persistência após recarga | Alertas/renovação automatizados, vínculo integral de suporte e governança do histórico |
-| 17 | Campanhas, segmentação e RFM/ABC | Não iniciado | — | — | Modelo e campanhas locais |
-| 18 | Regras e automações | Não iniciado | — | — | Gatilhos, ações, execuções e idempotência |
-| 19 | Relatórios, filtros e exportação | Em desenvolvimento | `src/App.tsx` | Exportação CSV ainda sem teste E2E | BI, filtros reais e relatórios por domínio |
-| 20 | Qualidade, deduplicação e governança | Em desenvolvimento | `src/core.ts`, `src/CoreModule.tsx` | Teste de e-mail duplicado | Importação, score de qualidade e resolução em lote |
-| 21 | Insights e recomendações derivadas | Não iniciado | — | — | Métricas confiáveis antes de gerar recomendações |
-| 22 | Auditoria e rastreabilidade | Não iniciado | — | — | Entidade e eventos de auditoria |
+| 17 | Campanhas, segmentação e RFM/ABC | Em desenvolvimento | `src/CampaignModule.tsx`, `src/campaigns.ts`, `src/IntelligenceModule.tsx`, `src/intelligence.ts` | Unitários e Playwright: campanha atribuída, conversão/receita, segmento dinâmico, RFM/ABC e drill-down | Segmentos como audiência reutilizável de campanha; filtros de período para campanha e mais verificações de base vazia |
+| 18 | Regras e automações | Não iniciado | — | — | Gatilhos, condições, ações, histórico, idempotência, limites e prevenção de loops |
+| 19 | Relatórios, filtros e exportação | Em desenvolvimento | `src/App.tsx`, `src/CampaignModule.tsx`, `src/IntelligenceModule.tsx`, `src/csv.ts` | Métricas de campanha/RFM/ABC e CSV testados | BI integrado de todos os módulos, comparativos, drill-down geral e filtros consolidados |
+| 20 | Qualidade, deduplicação e governança | Em desenvolvimento | `src/core.ts`, `src/CoreModule.tsx` | Deduplicação de email existente; proteção de exportação CSV testada | Central de qualidade, indicadores e mesclagem controlada; importação CSV |
+| 21 | Insights e recomendações derivadas | Não iniciado | — | — | Regras/evidências e links de insights locais |
+| 22 | Auditoria e rastreabilidade | Não iniciado | — | — | Registro transversal de eventos e consulta auditável |
 | 23 | Seeds e cenários demonstrativos reiniciáveis | Em desenvolvimento | `src/core.ts`, `src/App.tsx` | Reset de leads/contatos/empresas exercitado | Restauração transacional de todos os domínios |
 | 24 | Sistema visual corporativo, responsivo e consistente | Em desenvolvimento | `src/style.css`, componentes | Inspeção visual manual anterior | Tokens, QA de telas e contraste formal |
-| 25 | Navegação, busca global e ações sem botões mortos | Em desenvolvimento | `src/App.tsx`, módulos | Navegação por papel observada | Busca global transversal e auditoria de ações |
+| 25 | Navegação, busca global e ações sem botões mortos | Em desenvolvimento | `src/App.tsx`, módulos | Navegação dos novos módulos exercitada em Playwright | Busca global transversal por todas as entidades e teclado |
 | 26 | Desktop, tablet e mobile | Em desenvolvimento | `src/style.css` | Breakpoints implementados; sem matriz E2E | Validação sistemática por viewport |
 | 27 | Teclado, semântica, contraste e leitores de tela | Em desenvolvimento | JSX e `src/style.css` | Inspeção parcial de AX | Auditoria WCAG completa |
 | 28 | Português e inglês (e demais idiomas definidos) | Não iniciado | — | — | Catálogo i18n e teste de mudança de idioma |
@@ -43,9 +43,16 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 39 | Implementar, validar, testar, corrigir, documentar, retornar | Validado | `IMPLEMENTATION_STATUS.md`, `docs/QA_REPORT.md` | Registro de comandos | Manter protocolo nas próximas fases |
 | 40 | Início e continuidade do trabalho | Validado | Repositório | Reabertura da base existente | Continuar sem reiniciar |
 
-## Evidências resumidas do checkpoint
+## Evidências resumidas do checkpoint anterior
 
 - `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run build` e `npm audit` passaram nesta etapa.
-- Playwright Test configurado em `playwright.config.ts`; 11 testes Vitest e 5 testes Chromium executados. Customer Success e pausa/retomada do SLA cobertos. Outros browsers e responsividade ainda não validados.
+- Playwright Test configurado em `playwright.config.ts`; checkpoint anterior executou 11 testes Vitest e 5 testes Chromium. Veja o novo resultado na seção abaixo.
 - Preview local do build respondeu HTTP 200 para HTML, JS e CSS usando caminhos relativos.
 - O workflow não foi executado remotamente; não há remote Git configurado.
+
+## Fase 4 — evidência desta etapa
+
+- Implementação e status por requisito estão em `IMPLEMENTATION_STATUS.md` e neste quadro. “Em desenvolvimento” significa que a entrega é parcial.
+- Testes desta etapa: 16 Vitest e 7 Playwright Chromium. Campanhas, atribuição, scoring, segmentos dinâmicos, RFM/ABC e drill-down cobertos; automações, importação, qualidade/deduplicação e trilha ainda pendentes.
+- Fórmulas/denominadores: `docs/KPI_DICTIONARY.md`; critérios: `docs/BUSINESS_RULES.md`; modelo atualizado: `docs/DATA_MODEL.md`.
+- RFM/ABC e campanhas não substituem Health Score; receita de campanha é valor de oportunidade ganha, não receita financeira reconhecida.

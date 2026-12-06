@@ -1,4 +1,4 @@
-export type Lead = { id: string; name: string; company: string; email: string; source: string; stage: 'Novo'|'Qualificado'|'Convertido'; owner: string; archived?: boolean };
+export type Lead = { id: string; name: string; company: string; email: string; source: string; stage: 'Novo'|'Qualificado'|'Convertido'; owner: string; segment?:string;companySize?:'Grande (200+)'|'Média (50–199)'|'Pequena (10–49)'|'Micro (1–9)';role?:string;interest?:'Alto'|'Médio'|'Baixo';campaignId?:string;createdAt?:string;lastInteractionAt?:string;archived?: boolean };
 export type Company = { id: string; name: string; segment: string; owner: string; archived?: boolean };
 export type Contact = { id: string; name: string; email: string; companyId: string; role: string; owner: string; archived?: boolean };
 export type CoreData = { leads: Lead[]; companies: Company[]; contacts: Contact[] };

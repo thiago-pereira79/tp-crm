@@ -11,18 +11,18 @@ async function enterDemo(page: import('@playwright/test').Page, role = 'Administ
 
 test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
   const cases = [
-    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Relatórios', 'Automações']],
-    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Relatórios']],
-    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Relatórios']],
+    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações']],
+    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Campanhas', 'Inteligência', 'Relatórios']],
+    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Campanhas', 'Inteligência', 'Relatórios']],
     ['Consultor comercial', ['Leads', 'Contatos', 'Oportunidades', 'Pipeline', 'Atividades']],
-    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Relatórios']],
+    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Relatórios']],
     ['Analista de atendimento', ['Contatos', 'Atividades', 'Atendimento']],
   ] as const;
   await enterDemo(page);
   for (const [role, visible] of cases) {
     await page.getByLabel('Trocar perfil demonstrativo').selectOption(role);
     await expect(page.getByLabel('Trocar perfil demonstrativo')).toHaveValue(role);
-    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Relatórios', 'Automações']) {
+    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações']) {
       const button = page.getByRole('button', { name: module, exact: true });
       if ((visible as readonly string[]).includes(module)) await expect(button).toBeVisible();
       else await expect(button).toHaveCount(0);
@@ -121,4 +121,80 @@ test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS 
   await expect(page.getByText('Experiência excelente')).toBeVisible();
   await expect(page.getByText(/Plano de retenção —/)).toBeVisible();
   expect(pageErrors).toEqual([]);
+});
+
+test('Campanha atribui lead score e oportunidade ganha sem duplicar receita',async({page})=>{
+  await enterDemo(page,'Administrador',true);
+  await page.getByRole('button',{name:'Campanhas',exact:true}).click();
+  await page.getByRole('button',{name:'Nova campanha'}).click();
+  await page.getByLabel('Nome').fill('Campanha E2E');
+  await page.getByLabel('Canal da campanha').selectOption('Mídia paga');
+  await page.getByLabel('Orçamento planejado (R$)').fill('1500');
+  await page.getByLabel('Investimento realizado (R$)').fill('1000');
+  await page.getByLabel('Início').fill('2026-10-01');
+  await page.getByLabel('Fim').fill('2026-12-31');
+  await page.getByLabel('Responsável').fill('Mariana Costa');
+  await page.getByLabel('Status da campanha',{exact:true}).selectOption('Ativa');
+  await page.getByRole('button',{name:'Criar campanha'}).click();
+  await page.getByRole('button',{name:'Leads',exact:true}).click();
+  await page.getByRole('button',{name:'Novo registro'}).click();
+  await page.getByLabel('Nome').fill('Lead Campanha E2E');
+  await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('E2E Analytics');
+  await page.getByLabel('E-mail').fill('lead@e2e.example');
+  await page.getByLabel('Origem').fill('Mídia paga');
+  await page.getByLabel('Segmento').fill('Tecnologia');
+  await page.getByLabel('Porte').selectOption('Grande (200+)');
+  await page.getByLabel('Cargo').fill('CEO');
+  await page.getByLabel('Interesse').selectOption('Alto');
+  await page.getByLabel('Responsável').fill('Mariana Costa');
+  await page.getByLabel('Campanha de aquisição (atribuição única)').selectOption({label:'Campanha E2E · Mídia paga'});
+  await page.getByRole('button',{name:'Salvar'}).click();
+  const leadRow=page.getByRole('row',{name:/Lead Campanha E2E/});
+  await expect(leadRow.getByText('Quente')).toBeVisible();
+  await leadRow.getByRole('button',{name:'Converter lead Lead Campanha E2E'}).click();
+  await page.getByRole('button',{name:'Visão geral',exact:true}).click();
+  await page.getByRole('button',{name:'Nova oportunidade'}).click();
+  await page.getByLabel('Lead de origem da oportunidade').selectOption({label:'Lead Campanha E2E — E2E Analytics · Campanha E2E'});
+  await page.getByLabel('Responsável').fill('Mariana Costa');
+  await page.getByLabel('Valor estimado (R$)').fill('2500');
+  await page.getByRole('button',{name:'Criar oportunidade'}).click();
+  await page.getByRole('button',{name:'Pipeline',exact:true}).click();
+  await page.getByLabel('Mover E2E Analytics').selectOption('Ganha');
+  await page.getByRole('button',{name:'Campanhas',exact:true}).click();
+  const campaign=page.getByRole('row',{name:/Campanha E2E/});
+  await expect(campaign.locator('td').nth(3)).toHaveText('1');
+  await expect(campaign.locator('td').nth(4)).toHaveText('1');
+  await expect(campaign.locator('td').nth(5)).toHaveText('1');
+  await expect(campaign.locator('td').nth(6)).toContainText(/2\.500/);
+  await expect(campaign.locator('td').nth(7)).toContainText(/1\.000/);
+  await expect(campaign.locator('td').nth(8)).toContainText(/1\.000/);
+  await expect(campaign.locator('td').nth(10)).toHaveText('2.50x');
+});
+
+test('Segmentos dinâmicos, análise RFM e Curva ABC navegam ao Customer 360',async({page})=>{
+  await enterDemo(page,'Analista de CRM',true);
+  await page.getByRole('button',{name:'Inteligência',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Segmentação dinâmica'})).toBeVisible();
+  await page.getByLabel('Nome do segmento').fill('Todos os leads E2E');
+  await page.getByLabel('Valor da condição 1').fill('0');
+  await page.getByRole('button',{name:'Salvar segmento'}).click();
+  const resultRows=page.locator('.intel-module .core-table tbody tr');
+  await expect(resultRows).toHaveCount(3);
+  await page.getByRole('button',{name:'Leads',exact:true}).click();
+  await page.getByRole('button',{name:'Novo registro'}).click();
+  await page.getByLabel('Nome').fill('Lead Dinâmico E2E');
+  await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Base Dinâmica');
+  await page.getByLabel('E-mail').fill('dinamico@e2e.example');
+  await page.getByLabel('Origem').fill('Teste dinâmico');
+  await page.getByLabel('Responsável').fill('Camila Nunes');
+  await page.getByRole('button',{name:'Salvar'}).click();
+  await page.getByRole('button',{name:'Inteligência',exact:true}).click();
+  await page.getByLabel('Reutilizar segmento salvo').selectOption({label:'Todos os leads E2E · Leads'});
+  await expect(resultRows).toHaveCount(4);
+  await page.getByRole('tab',{name:'RFM'}).click();
+  await expect(page.getByRole('heading',{name:'Análise RFM'})).toBeVisible();
+  await expect(page.getByRole('row',{name:/Atlas Tecnologia/})).toBeVisible();
+  await page.getByRole('button',{name:/Customer 360/}).first().click();
+  await expect(page.getByRole('heading',{name:'Customer 360'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Atlas Tecnologia'})).toBeVisible();
 });

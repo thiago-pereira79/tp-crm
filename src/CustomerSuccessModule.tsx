@@ -8,7 +8,7 @@ import { calculateMonthlyChurn, calculateCsat, calculateCustomerHealth, calculat
 type FormKind='contract'|'order'|'survey';
 const today=()=>new Date().toISOString().slice(0,10);
 const brl=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(cents/100);
-export default function CustomerSuccessModule({onNotify}:{onNotify:(message:string)=>void}){
+export default function CustomerSuccessModule({onNotify,initialCompanyId}:{onNotify:(message:string)=>void;initialCompanyId?:string|null}){
  const companies=useLiveQuery(()=>crmDb.companies.toArray(),[],[])??[];
  const contacts=useLiveQuery(()=>crmDb.contacts.toArray(),[],[])??[];
  const profiles=useLiveQuery(()=>crmDb.customerProfiles.toArray(),[],[])??[];
@@ -22,6 +22,7 @@ export default function CustomerSuccessModule({onNotify}:{onNotify:(message:stri
  const [orderForm,setOrderForm]=useState({number:'',value:'',orderDate:today()});
  const [surveyForm,setSurveyForm]=useState({kind:'NPS' as SurveyRecord['kind'],score:'9',contactId:'',comment:''});
  useEffect(()=>{void initializeCustomerSuccessDatabase().then(()=>setDatabaseReady(true)).catch(()=>{onNotify('Não foi possível iniciar a carteira local');setDatabaseReady(true)})},[]);
+ useEffect(()=>{if(initialCompanyId)setSelectedId(initialCompanyId)},[initialCompanyId]);
  const companyList=companies.filter(company=>!company.archived);
  const profileFor=(company:Company):CustomerProfile=>profiles.find(p=>p.companyId===company.id)??{companyId:company.id,onboardingStatus:'Não iniciado',lastInteractionAt:'2026-01-01'};
  const healthFor=(company:Company):CustomerHealth=>calculateCustomerHealth({companyId:company.id,profile:profileFor(company),contracts,orders,surveys,tickets,activities});

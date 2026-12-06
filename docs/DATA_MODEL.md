@@ -1,62 +1,23 @@
-# Modelo de dados atual
+# Modelo de dados
 
 ```mermaid
 erDiagram
   COMPANY ||--o{ CONTACT : groups
-  USER ||--o{ LEAD : owns
-  USER ||--o{ CONTACT : owns
-  USER ||--o{ COMPANY : owns
-  USER ||--o{ OPPORTUNITY : owns
+  LEAD o|--o| CAMPAIGN : attributed_to
+  LEAD o|--o{ ACTIVITY : engagement
+  LEAD o|--o{ OPPORTUNITY : source
   COMPANY ||--o{ OPPORTUNITY : relates
-  LEAD {
-    string id PK
-    string name
-    string company_name
-    string email
-    string source
-    string stage
-    string owner
-  }
-  COMPANY {
-    string id PK
-    string name
-    string segment
-    string owner
-  }
-  CONTACT {
-    string id PK
-    string name
-    string email
-    string company_id FK
-    string role
-    string owner
-  }
-  ACTIVITY {
-    string id PK
-    string title
-    string kind
-    date due_at
-    string status
-  }
-  TICKET {
-    string id PK
-    string title
-    string customer
-    string priority
-    string status
-  }
-  OPPORTUNITY {
-    number id PK
-    string company_name
-    number value_cents
-    string stage
-    date created_at
-  }
-  USER {
-    string id PK
-    string display_name
-    string demo_role
-  }
+  COMPANY ||--o{ ORDER : purchases
+  COMPANY ||--o| CUSTOMER_PROFILE : success
+  CAMPAIGN ||--o{ LEAD : single_touch
+  LEAD { string id PK; string name; string company; string email; string source; string campaignId FK; string stage; number score_derived }
+  CAMPAIGN { string id PK; string name; string channel; number budgetCents; number spendCents; date startDate; date endDate; string status }
+  OPPORTUNITY { number id PK; string sourceLeadId FK; string companyName; number valueCents; string stage }
+  SAVED_SEGMENT { string id PK; string target; string logic; json rules }
+  ORDER { string id PK; string companyId FK; number totalCents; date orderDate; string status }
+  ACTIVITY { string id PK; string leadId FK; string companyId FK; date dueAt; date completedAt; string status }
 ```
 
-`USER` representa o proprietário fictício exibido, sem entidade de autenticação. O banco IndexedDB atual contém leads, empresas, contatos, oportunidades, atividades, chamados e metadados de migração. Relações completas de empresa/oportunidade, histórico, atividades, tickets e demais entidades serão expandidas nas próximas fases.
+No schema Dexie v4, `leads.campaignId`, `opportunities.sourceLeadId`, tabela `campaigns` e índices de consulta são adicionados. No v5, `segments` armazena critérios, não resultados; portanto os membros são recalculados contra os registros correntes. As relações existentes são preservadas nas migrações. Campanhas demonstrativas só são semeadas uma vez e leads com atribuição existente não são sobrescritos.
+
+RFM e ABC são cálculos derivados e não persistem snapshots. Lead Score também é derivado em tempo de consulta; seu histórico de alterações ainda não está implementado. IDs locais são fictícios, sem identidade de usuário autenticada.

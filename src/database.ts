@@ -3,9 +3,11 @@ import type { Company, Contact, CoreData, Lead } from './core';
 import type { Deal } from './App';
 import { demoCoreData, readCoreData } from './core';
 import type { CustomerProfile, ContractRecord, OrderRecord, SurveyRecord } from './customerSuccess';
+import type { CampaignRecord } from './campaigns';
+import type { SavedSegment } from './intelligence';
 
 type Metadata = { key: string; value: string };
-export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;owner:string;status:'Pendente'|'Concluída'};
+export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;leadId?:string;completedAt?:string;owner:string;status:'Pendente'|'Concluída'};
 export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string;slaDueAt?:string;slaPausedAt?:string;slaPausedMs?:number;resolvedAt?:string};
 export class TpCrmDatabase extends Dexie {
   leads!: Table<Lead,string>;
@@ -18,6 +20,8 @@ export class TpCrmDatabase extends Dexie {
   contracts!: Table<ContractRecord,string>;
   orders!: Table<OrderRecord,string>;
   surveys!: Table<SurveyRecord,string>;
+  campaigns!: Table<CampaignRecord,string>;
+  segments!: Table<SavedSegment,string>;
   metadata!: Table<Metadata,string>;
   constructor(){
     super('tp-crm-local');
@@ -48,6 +52,35 @@ export class TpCrmDatabase extends Dexie {
       contracts:'&id, companyId, renewalDate, status',
       orders:'&id, companyId, orderDate, status',
       surveys:'&id, companyId, contactId, kind, createdAt',
+      metadata:'&key',
+    });
+    this.version(4).stores({
+      leads:'&id, name, company, email, stage, owner, archived, campaignId, segment, interest',
+      companies:'&id, name, segment, owner, archived',
+      contacts:'&id, name, email, companyId, owner, archived',
+      opportunities:'&id, company, stage, owner, createdAt, sourceLeadId',
+      activities:'&id, title, kind, dueAt, companyId, leadId, related, owner, status',
+      tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',
+      customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',
+      contracts:'&id, companyId, renewalDate, status',
+      orders:'&id, companyId, orderDate, status',
+      surveys:'&id, companyId, contactId, kind, createdAt',
+      campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',
+      metadata:'&key',
+    });
+    this.version(5).stores({
+      leads:'&id, name, company, email, stage, owner, archived, campaignId, segment, interest',
+      companies:'&id, name, segment, owner, archived',
+      contacts:'&id, name, email, companyId, owner, archived',
+      opportunities:'&id, company, stage, owner, createdAt, sourceLeadId',
+      activities:'&id, title, kind, dueAt, companyId, leadId, related, owner, status',
+      tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',
+      customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',
+      contracts:'&id, companyId, renewalDate, status',
+      orders:'&id, companyId, orderDate, status',
+      surveys:'&id, companyId, contactId, kind, createdAt',
+      campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',
+      segments:'&id, target, createdAt, updatedAt',
       metadata:'&key',
     });
   }
@@ -118,6 +151,23 @@ export async function initializeCustomerSuccessDatabase():Promise<void>{
       crmDb.orders.bulkPut(orders),crmDb.surveys.bulkPut(surveys),
       crmDb.metadata.put({key:'customer-success-seed-v1',value:'1'}),
     ]);
+  });
+}
+export async function initializeCampaignDatabase():Promise<void>{
+  await initializeCoreDatabase();
+  await crmDb.transaction('rw',crmDb.campaigns,crmDb.leads,crmDb.metadata,async()=>{
+    if(await crmDb.metadata.get('campaign-seed-v1'))return;
+    const now=new Date().toISOString().slice(0,10);
+    const campaigns:CampaignRecord[]=[
+      {id:'campaign-event-demo',name:'Feira B2B de tecnologia',channel:'Evento',budgetCents:400_000,spendCents:275_000,startDate:'2026-10-01',endDate:'2026-12-30',owner:'Rafael Lima',status:'Ativa',createdAt:now},
+      {id:'campaign-content-demo',name:'Conteúdo e aquisição orgânica',channel:'Conteúdo',budgetCents:240_000,spendCents:112_500,startDate:'2026-10-01',endDate:'2026-12-30',owner:'Camila Nunes',status:'Ativa',createdAt:now},
+    ];
+    await crmDb.campaigns.bulkPut(campaigns);
+    const eventLead=await crmDb.leads.get('l-2');
+    const contentLead=await crmDb.leads.get('l-3');
+    if(eventLead?.source==='Evento'&&!eventLead.campaignId)await crmDb.leads.update('l-2',{campaignId:'campaign-event-demo'});
+    if(contentLead?.source==='Site'&&!contentLead.campaignId)await crmDb.leads.update('l-3',{campaignId:'campaign-content-demo'});
+    await crmDb.metadata.put({key:'campaign-seed-v1',value:'1'});
   });
 }
 export const defaultCoreSeed=demoCoreData;

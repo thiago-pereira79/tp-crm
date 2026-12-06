@@ -14,10 +14,15 @@ erDiagram
   CAMPAIGN { string id PK; string name; string channel; number budgetCents; number spendCents; date startDate; date endDate; string status }
   OPPORTUNITY { number id PK; string sourceLeadId FK; string companyName; number valueCents; string stage }
   SAVED_SEGMENT { string id PK; string target; string logic; json rules }
+  DOMAIN_EVENT { string id PK; string type; string entity; string recordId; date occurredAt; string origin; string correlationId }
+  AUDIT_LOG { string id PK; string entity; string recordId; string action; date occurredAt; string actor; string result; json before; json after }
+  NOTIFICATION { string id PK; string dedupeKey UK; string category; string priority; string status; string relatedId }
+  AUTOMATION_RULE { string id PK; string trigger; boolean active; json conditions; json actions }
+  AUTOMATION_RUN { string id PK; string ruleId; string eventId; string status; date startedAt; string correlationId }
   ORDER { string id PK; string companyId FK; number totalCents; date orderDate; string status }
   ACTIVITY { string id PK; string leadId FK; string companyId FK; date dueAt; date completedAt; string status }
 ```
 
-No schema Dexie v4, `leads.campaignId`, `opportunities.sourceLeadId`, tabela `campaigns` e índices de consulta são adicionados. No v5, `segments` armazena critérios, não resultados; portanto os membros são recalculados contra os registros correntes. As relações existentes são preservadas nas migrações. Campanhas demonstrativas só são semeadas uma vez e leads com atribuição existente não são sobrescritos.
+No schema Dexie v4, `leads.campaignId`, `opportunities.sourceLeadId`, tabela `campaigns` e índices de consulta são adicionados. No v5, `segments` armazena critérios, não resultados; portanto os membros são recalculados contra os registros correntes. No v6 são criadas stores de eventos, auditoria, notificações, regras e execuções, preservando stores anteriores. A chave composta de execução é um índice não único para permitir histórico de tentativas; idempotência confere execuções bem-sucedidas/ignoradas antes de aplicar ação. `notifications.dedupeKey` é única.
 
-RFM e ABC são cálculos derivados e não persistem snapshots. Lead Score também é derivado em tempo de consulta; seu histórico de alterações ainda não está implementado. IDs locais são fictícios, sem identidade de usuário autenticada.
+RFM e ABC são cálculos derivados e não persistem snapshots. Lead Score também é derivado em tempo de consulta. IDs e usuários locais são demonstrativos, sem identidade autenticada. Migração v6 não apaga as stores antigas; execução automatizada testa schema atual, mas uma base v5 real/anônima ainda precisa de cenário de migração dedicado.

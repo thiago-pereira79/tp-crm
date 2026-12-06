@@ -5,6 +5,7 @@ import { demoCoreData, readCoreData } from './core';
 import type { CustomerProfile, ContractRecord, OrderRecord, SurveyRecord } from './customerSuccess';
 import type { CampaignRecord } from './campaigns';
 import type { SavedSegment } from './intelligence';
+import type { AuditRecord, DomainEventRecord, NotificationRecord, AutomationRule, AutomationRun } from './governance';
 
 type Metadata = { key: string; value: string };
 export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;leadId?:string;completedAt?:string;owner:string;status:'Pendente'|'Concluída'};
@@ -22,6 +23,11 @@ export class TpCrmDatabase extends Dexie {
   surveys!: Table<SurveyRecord,string>;
   campaigns!: Table<CampaignRecord,string>;
   segments!: Table<SavedSegment,string>;
+  domainEvents!: Table<DomainEventRecord,string>;
+  auditLogs!: Table<AuditRecord,string>;
+  notifications!: Table<NotificationRecord,string>;
+  automationRules!: Table<AutomationRule,string>;
+  automationRuns!: Table<AutomationRun,string>;
   metadata!: Table<Metadata,string>;
   constructor(){
     super('tp-crm-local');
@@ -81,6 +87,26 @@ export class TpCrmDatabase extends Dexie {
       surveys:'&id, companyId, contactId, kind, createdAt',
       campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',
       segments:'&id, target, createdAt, updatedAt',
+      metadata:'&key',
+    });
+    this.version(6).stores({
+      leads:'&id, name, company, email, stage, owner, archived, campaignId, segment, interest',
+      companies:'&id, name, segment, owner, archived',
+      contacts:'&id, name, email, companyId, owner, archived',
+      opportunities:'&id, company, stage, owner, createdAt, sourceLeadId',
+      activities:'&id, title, kind, dueAt, companyId, leadId, related, owner, status',
+      tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',
+      customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',
+      contracts:'&id, companyId, renewalDate, status',
+      orders:'&id, companyId, orderDate, status',
+      surveys:'&id, companyId, contactId, kind, createdAt',
+      campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',
+      segments:'&id, target, createdAt, updatedAt',
+      domainEvents:'&id, type, entity, recordId, occurredAt, processedAt, correlationId',
+      auditLogs:'&id, entity, recordId, action, occurredAt, actor, origin, correlationId',
+      notifications:'&id, &dedupeKey, category, status, priority, createdAt, relatedEntity, relatedId',
+      automationRules:'&id, trigger, active, archived, updatedAt',
+      automationRuns:'&id, [ruleId+eventId], ruleId, eventId, status, startedAt',
       metadata:'&key',
     });
   }

@@ -4,6 +4,17 @@
 
 Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27f6` e `4c71523`. A árvore desta etapa parte do commit local de controles de SLA. Nenhum remoto, push ou publicação foi configurado.
 
+## Fase 4.2 — blocos A e B implementados e validados
+
+- Camada local de eventos de domínio e auditoria, com dados anteriores/posteriores, campos alterados, origem, usuário demonstrativo, correlação e filtragem de chaves sensíveis.
+- Motor de workflows com regras demonstrativas editáveis, AND/OR, operadores tipados, múltiplas ações, ativar/desativar/duplicar/arquivar, simulação sem efeitos, execução manual e histórico.
+- Ações suportadas: atividade/follow-up, notificação, tag, responsável e escalonamento local. Ação + execução + auditoria são gravadas em transação IndexedDB; repetição do mesmo evento é idempotente. Falhas são registradas, podem ser tentadas de novo até três vezes e operações das ações são transacionais.
+- Notificações locais com deduplicação, categorias, prioridades, contador, filtros, leitura individual/coletiva e navegação relacionada.
+- Gatilhos integrados para criação/alteração/conversão de lead e mudança/fechamento de oportunidade, atividades, chamados, ações de SLA e avaliação temporal na abertura. Signals temporais deduplicados: atividade vencida, SLA em risco/violado, oportunidade aberta há 14 dias, cliente em risco/sem interação recente e renovação em até 30 dias.
+- IndexedDB schema v6 adiciona eventos, auditoria, notificações, regras e execuções; sem remover tabelas v4/v5.
+- Eventos de domínio e auditoria são locais e demonstrativos, não imutáveis. O log do evento ocorre após a persistência do registro nas telas existentes; ações automatizadas com run/auditoria/notificação/atividade são transacionais.
+- Horário comercial de SLA continua pendente; a janela de risco padrão é a última hora antes do prazo, mantendo os limites corridos de 4h/8h/24h.
+
 ### Implementado nesta etapa
 
 - Campanhas locais: cadastro, edição, arquivamento, canais, orçamento, investimento, período, responsável, status e associação única a leads.
@@ -17,7 +28,7 @@ Este checkpoint preserva o repositório existente e os commits `eb1e960`, `5ca27
 
 ### Ainda pendente
 
-Automações/workflows e histórico de execução; central persistente de notificações; escalonamento do SLA ligado a auditoria/automação; Data Quality e deduplicação com mesclagem controlada; importação CSV (a exportação existe); auditoria transversal; busca global; BI abrangente com filtros/drill-down para todos os domínios; central de insights; segmentos utilizáveis diretamente como público de campanha; integrações completas com painel, relatórios e carteira; configurações, backup/restauração, i18n, tema, demonstração guiada, auditoria de acessibilidade, matriz de viewports, Firefox/WebKit e validação de performance. Consulte a [matriz](docs/TRACEABILITY_MATRIX.md).
+Blocos C–E seguem pendentes: Data Quality e deduplicação com mesclagem controlada; importação CSV (a exportação existe); BI abrangente com filtros/drill-down para todos os domínios; central de insights; busca global. Também pendem segmentos utilizáveis diretamente como público de campanha; integração completa da auditoria a todos os registros de CS/campanhas; horário comercial de SLA; configurações, backup/restauração, i18n, tema, demonstração guiada, auditoria de acessibilidade, matriz de viewports, Firefox/WebKit e validação de performance. Consulte a [matriz](docs/TRACEABILITY_MATRIX.md).
 
 ## Checkpoint anterior
 
@@ -28,9 +39,9 @@ As fases de fundação, CRM Core, Customer Success e SLA preservam o histórico 
 - `npm ci`: passou; 184 pacotes auditados, aviso informativo de install-script bloqueado para `fsevents`.
 - `npm run typecheck`: passou no conjunto final.
 - `npm run lint`: passou no conjunto final.
-- `npm run test`: passou, 1 arquivo / 16 testes Vitest.
-- `npm run test:e2e`: 7 testes Playwright Chromium passaram, incluindo criação e conversão de campanha/lead, oportunidade ganha e reatividade de segmento após nova inclusão.
-- `npm run build`: passou após corrigir uso de `Array.at` para o alvo ES2020. Entrada 362,93 kB minificada (108,85 kB gzip); gráfico lazy 409,71 kB (117,00 kB gzip).
+- `npm run test`: passou, 1 arquivo / 18 testes Vitest, incluindo eventos/auditoria, simulação, idempotência e dedupe temporal.
+- `npm run test:e2e`: 8 testes Playwright Chromium passaram, incluindo lead quente→atividade/notificação, persistência e consulta da auditoria.
+- `npm run build`: passou em ES2020. Entrada 400,92 kB minificada (117,85 kB gzip); gráfico lazy 409,71 kB (116,99 kB gzip).
 - `npm audit`: 0 vulnerabilidades.
 - A compilação usa `base: './'`; preview local disponível em `http://127.0.0.1:4174/`. O workflow remoto do GitHub Pages não foi executado.
 

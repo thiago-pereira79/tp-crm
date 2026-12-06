@@ -1,6 +1,6 @@
 # TP CRM
 
-CRM B2B demonstrativo, local-first, para portfólio profissional. Inclui leads, contatos, empresas, oportunidades/pipeline, atividades, chamados/SLA demonstrativo, Customer Success/Customer 360, campanhas com atribuição single-touch, Lead Score determinístico, segmentação dinâmica, RFM e Curva ABC. Os registros são fictícios e persistem no IndexedDB do navegador. Não informe dados pessoais ou confidenciais.
+CRM B2B demonstrativo, local-first, para portfólio profissional. Inclui leads, contatos, empresas, oportunidades/pipeline, atividades, chamados/SLA demonstrativo, Customer Success/Customer 360, campanhas com atribuição single-touch, Lead Score determinístico, segmentação dinâmica, RFM, Curva ABC, workflows locais, notificações e auditoria demonstrativa. Os registros são fictícios e persistem no IndexedDB do navegador. Não informe dados pessoais ou confidenciais.
 
 ## Execução
 
@@ -23,10 +23,12 @@ A aplicação não exige backend e não envia campanhas ou comunicações extern
 
 Campanhas atribuem leads uma única vez, e oportunidades são atribuídas via lead de origem. Lead Score usa fatores determinísticos explicados em `docs/BUSINESS_RULES.md`. Segmentos são recalculados da base local; RFM e ABC usam pedidos concluídos. Fórmulas, denominadores e limites estão em `docs/KPI_DICTIONARY.md`. CSV de saída neutraliza células que poderiam ser interpretadas como fórmulas.
 
+Workflows consomem eventos locais, com condições AND/OR, simulação sem gravação, idempotência por evento e histórico. Notificações não enviam mensagens externas. Auditoria é local e não possui imutabilidade de produção.
+
 ## Acesso demonstrativo
 
 Credenciais: `demo@example.com` / `Demo@123`. O botão “Explorar demonstração” permite entrar sem digitar.
 
 ## Escopo e estado
 
-Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). Automações, notificações persistentes, importação, Data Quality/mesclagem, auditoria transversal, busca global e BI completo permanecem pendentes. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.
+Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). A fase 4.2 implementou os blocos A/B parcialmente; Data Quality/mesclagem/importação, BI/insights e busca global permanecem pendentes. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.

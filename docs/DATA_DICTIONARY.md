@@ -8,5 +8,10 @@
 | Activity | `id`, `leadId`, `companyId`, `dueAt`, `completedAt`, `status` | Atividade vinculada atualiza engajamento/recência do lead |
 | SavedSegment | `id`, `name`, `target`, `logic`, `rules`, timestamps | Regras serializadas; resultado dinâmico recalculado |
 | Order | `companyId`, `totalCents`, `orderDate`, `status` | RFM e ABC consideram pedidos concluídos |
+| DomainEvent | `id`, `type`, `entity`, `recordId`, `occurredAt`, `origin`, `actor`, `correlationId`, `payload`, `depth` | Evento local; payload remove chaves com nomes relacionados a credencial/token/senha |
+| AuditLog | `id`, `entity`, `recordId`, `action`, `occurredAt`, `actor`, `origin`, `result`, `changedFields`, `before`, `after`, `correlationId` | Auditoria ilustrativa, não inviolável; sem credenciais |
+| Notification | `id`, `dedupeKey`, `category`, `priority`, `status`, `createdAt`, `relatedEntity`, `relatedId`, `recipient` | `dedupeKey` impede a mesma execução gerar aviso repetido |
+| AutomationRule | `trigger`, `logic`, `conditions`, `actions`, `active`, `archived`, `maxRunsPerDay` | Regra local com limites configuráveis por registro |
+| AutomationRun | `ruleId`, `eventId`, `status`, `reason`, `actionsApplied`, `correlationId` | Histórico inclui sucesso, falha, simulação ou condição ignorada |
 
 Montantes usam centavos inteiros de BRL. CSV é UTF-8 com BOM; células cujo conteúdo começa, após whitespace/controles, com `=`, `+`, `-` ou `@` recebem apóstrofo protetor contra execução como fórmula.

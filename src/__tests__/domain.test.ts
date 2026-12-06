@@ -9,6 +9,9 @@ import { calculateLeadScore } from '../leadScoring';
 import { calculateCampaignMetrics, type CampaignRecord } from '../campaigns';
 import { calculateAbc, calculateRfm, filterBySegment, type SegmentCandidate } from '../intelligence';
 import { buildCsv, escapeCsvCell } from '../csv';
+import { recordDomainEvent, type AutomationRule } from '../governance';
+import { executeAutomationsForEvent, simulateRule } from '../automationEngine';
+import { evaluateTemporalEvents } from '../automationEngine';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -141,4 +144,38 @@ describe('customer intelligence and safe CSV',()=>{
     expect(escapeCsvCell('=1+1')).toBe('"\'=1+1"');
     expect(buildCsv([['Nome'],['@cmd']])).toContain("'@cmd");
   });
+});
+
+describe('domain events, audit, and workflow engine',()=>{
+ it('persists sanitized audit data, simulates without side effects, and executes a rule idempotently',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const rule:AutomationRule={id:'workflow-test',name:'Teste',description:'',trigger:'test.custom',logic:'AND',conditions:[{field:'score',operator:'greaterThan',value:70}],actions:[{type:'CreateActivity',title:'Primeiro contato: {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
+  await crmDb.automationRules.add(rule);
+  const event=await recordDomainEvent({type:'test.custom',entity:'lead',recordId:'lead-test',actor:'QA',origin:'manual',payload:{id:'lead-test',name:'Lead Teste',owner:'QA',score:85,password:'never-log'},after:{name:'Lead Teste',apiToken:'never-log'}});
+  expect((await crmDb.auditLogs.toArray())[0].after).toEqual({name:'Lead Teste'});
+  expect(simulateRule(rule,event)).toMatchObject({matches:true,actions:[{title:'Primeiro contato: Lead Teste'}]});
+  expect(await crmDb.activities.count()).toBe(0);
+  await executeAutomationsForEvent(event);await executeAutomationsForEvent(event);
+  expect(await crmDb.activities.count()).toBe(1);
+  expect((await crmDb.automationRuns.where('[ruleId+eventId]').equals(['workflow-test',event.id]).toArray()).length).toBe(1);
+  const disabled={...rule,active:false};
+  expect(simulateRule(disabled,event).matches).toBe(false);
+  await crmDb.delete();
+ });
+ it('evaluates overdue activities, SLA breaches and renewals once across reload-like runs',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const today=new Date().toISOString().slice(0,10),renewal=new Date(Date.now()+10*86_400_000).toISOString().slice(0,10);
+  await crmDb.companies.add({id:'company-temporal',name:'Temporal Co',segment:'Tecnologia',owner:'QA'});
+  await crmDb.activities.add({id:'activity-overdue-test',title:'Retorno vencido',kind:'Tarefa',dueAt:'2020-01-01',related:'Temporal Co',companyId:'company-temporal',owner:'QA',status:'Pendente'});
+  await crmDb.tickets.add({id:'ticket-breach-test',title:'SLA expirado',customer:'Temporal Co',companyId:'company-temporal',priority:'Alta',status:'Aberto',assignee:'QA',createdAt:new Date(Date.now()-8*3_600_000).toISOString(),slaDueAt:new Date(Date.now()-3_600_000).toISOString()});
+  await crmDb.contracts.add({id:'contract-renewal-test',companyId:'company-temporal',name:'Contrato teste',valueCents:10000,startDate:today,renewalDate:renewal,status:'Ativo'});
+  const first=await evaluateTemporalEvents('QA');
+  expect(first).toBeGreaterThanOrEqual(3);
+  const count=await crmDb.domainEvents.count(),notifications=await crmDb.notifications.count();
+  expect((await crmDb.domainEvents.toArray()).map(event=>event.type)).toEqual(expect.arrayContaining(['activity.overdue','ticket.sla-breached','contract.renewal-soon']));
+  expect(await evaluateTemporalEvents('QA')).toBe(0);
+  expect(await crmDb.domainEvents.count()).toBe(count);
+  expect(await crmDb.notifications.count()).toBe(notifications);
+  await crmDb.delete();
+ });
 });

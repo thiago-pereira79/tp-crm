@@ -11,19 +11,19 @@ async function enterDemo(page: import('@playwright/test').Page, role = 'Administ
 
 test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
   const cases = [
-    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações']],
-    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Campanhas', 'Inteligência', 'Relatórios']],
-    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Campanhas', 'Inteligência', 'Relatórios']],
-    ['Consultor comercial', ['Leads', 'Contatos', 'Oportunidades', 'Pipeline', 'Atividades']],
-    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Relatórios']],
-    ['Analista de atendimento', ['Contatos', 'Atividades', 'Atendimento']],
+    ['Administrador', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações', 'Auditoria', 'Notificações']],
+    ['Gestor comercial', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Campanhas', 'Inteligência', 'Relatórios', 'Notificações']],
+    ['Analista de CRM', ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Campanhas', 'Inteligência', 'Relatórios', 'Auditoria', 'Notificações']],
+    ['Consultor comercial', ['Leads', 'Contatos', 'Oportunidades', 'Pipeline', 'Atividades', 'Notificações']],
+    ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Relatórios', 'Notificações']],
+    ['Analista de atendimento', ['Contatos', 'Atividades', 'Atendimento', 'Notificações']],
   ] as const;
   await enterDemo(page);
   for (const [role, visible] of cases) {
     await page.getByLabel('Trocar perfil demonstrativo').selectOption(role);
     await expect(page.getByLabel('Trocar perfil demonstrativo')).toHaveValue(role);
-    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações']) {
-      const button = page.getByRole('button', { name: module, exact: true });
+    for (const module of ['Leads', 'Contatos', 'Empresas', 'Oportunidades', 'Pipeline', 'Atividades', 'Atendimento', 'Customer Success', 'Campanhas', 'Inteligência', 'Relatórios', 'Automações', 'Auditoria', 'Notificações']) {
+      const button = page.locator('nav').getByRole('button', { name: module, exact: true });
       if ((visible as readonly string[]).includes(module)) await expect(button).toBeVisible();
       else await expect(button).toHaveCount(0);
     }
@@ -197,4 +197,35 @@ test('Segmentos dinâmicos, análise RFM e Curva ABC navegam ao Customer 360',as
   await page.getByRole('button',{name:/Customer 360/}).first().click();
   await expect(page.getByRole('heading',{name:'Customer 360'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Atlas Tecnologia'})).toBeVisible();
+});
+
+test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao recarregar',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await enterDemo(page,'Administrador',true);
+  await page.getByRole('button',{name:'Leads',exact:true}).click();
+  await page.getByRole('button',{name:'Novo registro'}).click();
+  await page.getByLabel('Nome').fill('Lead Automação E2E');
+  await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Nimbus Automação');
+  await page.getByLabel('E-mail').fill('automation@e2e.example');
+  await page.getByLabel('Origem').fill('Evento');
+  await page.getByLabel('Segmento').fill('Tecnologia');
+  await page.getByLabel('Porte').selectOption('Grande (200+)');
+  await page.getByLabel('Cargo').fill('CEO');
+  await page.getByLabel('Interesse').selectOption('Alto');
+  await page.getByLabel('Responsável').fill('Mariana Costa');
+  await page.getByRole('button',{name:'Salvar'}).click();
+  await expect(page.getByRole('row',{name:/Lead Automação E2E/}).getByText('Quente')).toBeVisible();
+  await page.getByRole('button',{name:'Atividades',exact:true}).click();
+  await expect(page.getByText('Primeiro contato: Lead Automação E2E')).toBeVisible();
+  await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
+  await expect(page.getByText('Lead prioritário: Lead Automação E2E')).toBeVisible();
+  await expect(page.getByText('notificações não lidas')).toBeVisible();
+  await page.reload();
+  await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
+  await expect(page.getByText('Lead prioritário: Lead Automação E2E')).toHaveCount(1);
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByText('lead.created')).toBeVisible();
+  await page.getByRole('button',{name:'Automações',exact:true}).click();
+  await expect(page.getByText('Primeiro contato',{exact:true}).first()).toBeVisible();
+  expect(errors).toEqual([]);
 });

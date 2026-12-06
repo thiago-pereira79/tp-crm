@@ -11,7 +11,11 @@ O schema Dexie evolui por versões sem apagar tabelas existentes. A versão 4 ad
 - Segmentos, RFM e ABC: `src/intelligence.ts`, `src/IntelligenceModule.tsx`; pedidos, empresas, contratos, atividades, tickets e pesquisas locais.
 - CSV: `src/csv.ts`, serialização com BOM e neutralização de fórmulas.
 - Persistência/migração: `src/database.ts`.
+- Eventos e auditoria: `src/governance.ts`; evento e registro de auditoria são gravados em transação local.
+- Workflows: `src/automationEngine.ts` avalia regras sobre eventos, aplica ações locais em transação e guarda histórico; `src/AutomationModule.tsx` configura e consulta.
+- Notificações: store `notifications` com `dedupeKey` único, lida pelo shell e apresentada por `src/NotificationsModule.tsx`.
+- Consulta de auditoria: `src/AuditModule.tsx` pesquisa, filtra, pagina e detalha alterações.
 
 ## Limitações
 
-Não existe autenticação ou autorização real; perfis e permissões são demonstrativos no cliente. A persistência é local ao navegador/dispositivo. O registro de seed não equivale a backup. Não há garantias transacionais distribuídas ou imutabilidade de auditoria. A arquitetura ainda tem componentes consultando Dexie diretamente; a separação completa em repositórios por domínio continua pendente. Nenhuma chamada de comunicação externa é executada.
+Não existe autenticação ou autorização real; perfis e permissões são demonstrativos no cliente. A persistência é local ao navegador/dispositivo. O registro de seed não equivale a backup. A auditoria é demonstrativa, local e não inviolável. Eventos/auditoria de operações preexistentes são emitidos depois da transação de negócio; eventos e ações do workflow são transacionais dentro do respectivo domínio. A arquitetura ainda tem componentes consultando Dexie diretamente; separação completa em repositórios por domínio continua pendente. Nenhuma chamada de comunicação externa é executada. Data Quality, importação, BI abrangente, insights e busca global ainda não foram implementados.

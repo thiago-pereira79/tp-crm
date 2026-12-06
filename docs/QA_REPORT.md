@@ -1,5 +1,17 @@
 # Relatório QA — Fase 4 (escopo parcial)
 
+## Fase 4.2 — blocos A e B
+
+- Baseline confirmado antes das alterações: commits `eb1e960`, `5ca27f6`, `4c71523`, `c62aa7f`; 16 unitários e 7 E2E passavam; typecheck/lint/build/audit sem erro; schema Dexie v4/v5 presente.
+- Schema v6: eventos, auditoria, notificações, regras e execuções. Migração preserva stores definidas anteriormente. Não foi executada contra cópia real de IndexedDB v5; esta migração precisa de teste explícito com fixture antiga.
+- Depois do bloco: 18 testes Vitest passaram; 8 cenários Chromium passaram. Fluxo novo confirma lead quente cria tarefa e notificação, persiste após recarga e consulta `lead.created` na auditoria.
+- `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e` e `npm run build` passaram. Build: entrada JS 400,92 kB (117,85 kB gzip), gráfico 409,71 kB (116,99 kB gzip).
+- Evento+auditoria são atômicos um com o outro; eventos de CRUD preexistente são emitidos após a operação business ter sido persistida. Ações do workflow junto com run, audit e atividade/notificação são transacionais. Auditoria segue local e modificável.
+- Avaliação temporal está limitada ao app/módulo em uso, conforme requisito; sem servidor/background. Horas corridas; janela de risco até 1h. Horário comercial permanece pendente.
+- Pontos encontrados e corrigidos durante esta etapa: imports duplicados no App, seletor E2E ambíguo do sino, limite de overload do Dexie.transaction e parser JSX na tela de edição; validação final passou após correções.
+
+Data Quality/importação, BI/insights e busca global ainda não foram implementados nesta etapa.
+
 Executado em `/Users/thiagopereira/Desktop/TP-CRM`, 6 de dezembro de 2026. O relatório distingue os módulos que esta etapa validou das pendências listadas em `IMPLEMENTATION_STATUS.md` e `TRACEABILITY_MATRIX.md`.
 
 ## Comandos e resultados

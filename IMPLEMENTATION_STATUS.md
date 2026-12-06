@@ -24,7 +24,8 @@
 - [x] Navegação simulada por papel, com aviso explícito de que não é segurança real.
 - [x] Workflow GitHub Actions para verificação e GitHub Pages configurado localmente.
 - [ ] Rotas, sistema de design e fluxos acessíveis completos.
-- [x] Suíte Playwright Chromium: 4 fluxos aprovados (perfis, conversão/persistência, pipeline/receita e atendimento).
+- [x] Suíte Playwright Chromium: 5 fluxos aprovados (perfis, conversão/persistência, pipeline/receita, atendimento e Customer Success).
+- [x] Commit inicial local criado após revisão de arquivos e `.gitignore`: `eb1e960`.
 
 ## Fase 2 — CRM Core (parcial)
 
@@ -36,7 +37,8 @@
 - [x] Dashboard deriva valor em pipeline, etapas, série mensal e conversão dos registros disponíveis.
 - [x] Persistir leads, contatos, empresas e oportunidades no IndexedDB, mantendo LocalStorage apenas como fonte de migração.
 - [x] Expandir schema IndexedDB para atividades e chamados.
-- [ ] Expandir para CS, pedidos/contratos, campanhas, automações, notificações e auditoria.
+- [x] Customer Success ligado a empresas, contatos, atividades, tickets e histórico de compras.
+- [ ] Campanhas, automações, central de notificações e auditoria integrada.
 - [x] Conversão de lead em contato e empresa vinculados, evitando duplicidade por e-mail.
 - [ ] Criação de oportunidade diretamente na conversão e histórico da mudança de etapa.
 
@@ -46,11 +48,13 @@
 - [x] Chamados locais: criar e atualizar prioridade/status (aberto, atendimento, resolvido).
 - [x] Atendimento local: criar chamados fictícios e atualizar prioridade/status.
 - [ ] SLA com cálculo de prazo, pausa, risco e escalonamento.
-- [ ] Customer Success, carteira, health score, pedidos e satisfação.
+- [x] Carteira de clientes, Customer 360, Health Score explicado por fatores, onboarding, interações e plano de retenção.
+- [x] Contratos, renovação demonstrativa, pedidos, NPS e CSAT com persistência local.
+- [ ] SLA, alertas de renovação automatizados, trilha de auditoria e vínculo de tickets por empresa/contato.
 
 ## Fases 4–6
 
-Campanhas, automações, relatórios completos, auditoria, fluxos end-to-end automatizados; CI ainda precisa ser executado no GitHub; case de portfólio e publicação seguem pendentes. Não foi publicado e não há URL pública.
+Campanhas, automações, relatórios completos, auditoria, importação CSV, segmentação, RFM/ABC, busca global, configurações, backup/restauração, internacionalização, temas e jornadas guiadas seguem pendentes ou parciais. CI ainda precisa ser executado no GitHub; case de portfólio e publicação seguem pendentes. Não há remote configurado, push ou URL pública.
 
 ## Validação atual do checkpoint (2026-12-06)
 
@@ -58,10 +62,11 @@ Campanhas, automações, relatórios completos, auditoria, fluxos end-to-end aut
 - `npm audit`: 0 vulnerabilidades.
 - `npm run typecheck`: passou.
 - `npm run lint`: passou.
-- `npm run test`: passou, 1 arquivo / 6 testes (domínio, conversão, persistência, atividades e chamados).
-- `npm run test:e2e`: passou, 4 testes Chromium.
-- `npm run build`: passou. Bundle dividido: entrada 294,51 kB e gráfico 409,71 kB minificados; build passou.
+- `npm run test`: passou, 1 arquivo / 9 testes, incluindo NPS, CSAT, health score e churn.
+- `npm run test:e2e`: passou, 5 testes Chromium, incluindo Customer 360, contrato, pesquisa e persistência após recarga.
+- `npm run build`: passou. Entrada 321,64 kB minificada (98,92 kB gzip); gráfico 409,71 kB (117,00 kB gzip).
+- `npm audit`: 0 vulnerabilidades. `npm ci` emitiu aviso de install-script para `fsevents`, sem falha.
 
 ## Próximos passos
 
-Ver [TRACEABILITY_MATRIX.md](docs/TRACEABILITY_MATRIX.md). Priorizar um primeiro commit local limpo, suíte Playwright, Customer Success/Customer 360, SLA e fluxos relacionados. Checkpoint local ainda será criado após a revisão final dos arquivos staged.
+Ver [TRACEABILITY_MATRIX.md](docs/TRACEABILITY_MATRIX.md) para os estados por requisito. Próximos passos: SLA, importação/qualidade de dados, automações e relatórios, depois testes de interface em múltiplos viewports. O workflow GitHub Actions não foi executado remotamente.

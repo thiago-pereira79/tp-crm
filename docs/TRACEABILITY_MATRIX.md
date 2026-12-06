@@ -8,7 +8,7 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 4 | SPA local-first, sem backend/telemetria obrigatória | Em desenvolvimento | `src/database.ts`, `src/Login.tsx` | Inspeção do bundle/código | Varredura de rede automatizada |
 | 5 | Stack estável, Node LTS e lockfile | Validado | `package.json`, `package-lock.json`, `.nvmrc` | `npm ci`, build e auditoria | Rever atualizações periodicamente |
 | 6 | Domínios, serviços e repositórios separados | Em desenvolvimento | `src/core.ts`, `src/domain.ts`, `src/database.ts` | Testes de domínio | Repository Pattern e módulos por domínio |
-| 7 | Entidades, índices, migrações, integridade e centavos | Em desenvolvimento | `src/database.ts`, `src/core.ts` | 6 testes unitários; conversão e persistência | Modelo completo, trilha, cascade e migração legado automatizada |
+| 7 | Entidades, índices, migrações, integridade e centavos | Em desenvolvimento | `src/database.ts`, `src/core.ts`, `src/customerSuccess.ts` | 9 testes unitários; schema v3 e persistência local exercitada | Modelo completo, trilha, cascade e migração legado automatizada |
 | 8 | Login, seis perfis, sessão e permissões simuladas | Validado | `src/Login.tsx`, `src/App.tsx` | Playwright: menu dos seis perfis e logout | Credenciais inválidas/sessão persistente automatizadas ainda pendentes |
 | 9 | KPIs derivados, gráficos, funil e alertas | Em desenvolvimento | `src/App.tsx`, `src/PerformanceChart.tsx` | Build e inspeção manual | Metas, período real, alertas e cobertura de cálculos |
 | 10 | Leads, qualificação, conversão, duplicidade e importação | Em desenvolvimento | `src/CoreModule.tsx`, `src/core.ts` | Conversão/deduplicação em Vitest e navegador | Scoring, campos adicionais, CSV e regras completas |
@@ -16,8 +16,8 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 12 | Oportunidades, valores e previsão | Em desenvolvimento | `src/App.tsx`, `src/database.ts` | Criação foi exercitada no navegador em etapa anterior | Edição, datas/forecast e relacionamento via IDs |
 | 13 | Pipeline drag-and-drop e histórico | Em desenvolvimento | `src/PipelineModule.tsx`, `src/App.tsx` | Mudança de etapa no UI ainda sem automação | Histórico imutável, filtros e testes E2E |
 | 14 | Atividades, agenda e histórico | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de status | Agenda/calendário e vínculos por FK |
-| 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de criação/estado | SLA, comunicação, satisfação e regras de prazo |
-| 16 | Customer Success, carteira, onboarding, health, churn, NPS | Não iniciado | — | — | Implementação do módulo integrado |
+| 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/CustomerSuccessModule.tsx`, `src/database.ts` | E2E cria/resolve ticket; CSAT de carteira testado; SLA ainda sem regra | SLA, vínculo de ticket com empresa/contato, comunicação e escalonamento |
+| 16 | Customer Success, carteira, onboarding, health, churn, NPS | Em desenvolvimento | `src/CustomerSuccessModule.tsx`, `src/customerSuccess.ts`, `src/database.ts` | 9 unitários; E2E de Customer 360, onboarding, interação, retenção, contrato, NPS e persistência após recarga | Alertas/renovação automatizados, vínculo integral de suporte e governança do histórico |
 | 17 | Campanhas, segmentação e RFM/ABC | Não iniciado | — | — | Modelo e campanhas locais |
 | 18 | Regras e automações | Não iniciado | — | — | Gatilhos, ações, execuções e idempotência |
 | 19 | Relatórios, filtros e exportação | Em desenvolvimento | `src/App.tsx` | Exportação CSV ainda sem teste E2E | BI, filtros reais e relatórios por domínio |
@@ -33,7 +33,7 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 29 | Preferências, tema, dados, notificações e restauração | Não iniciado | — | — | Central de configurações integrada |
 | 30 | Privacidade e limitações de segurança explícitas | Validado | `docs/SECURITY_LIMITATIONS.md`, `src/Login.tsx` | Inspeção documental/UI | Verificar ausência de rede por automação |
 | 31 | Performance, lazy loading e dados locais | Validado | `src/PerformanceChart.tsx`, Vite | Build: entrada 294,51 kB; gráfico 409,71 kB | Perfil em dispositivos modestos |
-| 32 | Unit, integração, E2E e browsers | Em desenvolvimento | `src/__tests__/domain.test.ts`, Vitest | 6 Vitest + 4 Playwright Chromium aprovados | Firefox, WebKit e matriz mobile continuam pendentes |
+| 32 | Unit, integração, E2E e browsers | Em desenvolvimento | `src/__tests__/domain.test.ts`, `e2e/crm.spec.ts`, Vitest, Playwright | 9 Vitest + 5 Playwright Chromium aprovados | Firefox, WebKit e matriz mobile continuam pendentes |
 | 33 | GitHub Pages, CI, base path e subdiretório | Em desenvolvimento | `vite.config.ts`, `.github/workflows/deploy.yml` | Build local; workflow não executado no GitHub | Testar workflow real após autorização e remoto |
 | 34 | Documentação técnica e case | Em desenvolvimento | `README.md`, `docs/` | Arquivos revisados | Completar glossários, screenshots e EN |
 | 35 | Exploração guiada para recrutadores | Em desenvolvimento | `src/Login.tsx` | Botão de entrada rápida | Jornadas guiadas/overlay por cenário |
@@ -45,6 +45,6 @@ Status distingue implementação de validação. “Validado” significa que o 
 
 ## Evidências resumidas do checkpoint
 
-- `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run build` e `npm audit` passaram nesta sessão.
-- Playwright Test configurado em `playwright.config.ts`; 4 testes Chromium executados com sucesso. Outros browsers e responsividade ainda não validados.
+- `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run build` e `npm audit` passaram nesta etapa.
+- Playwright Test configurado em `playwright.config.ts`; 5 testes Chromium executados com sucesso, incluindo a persistência das alterações de Customer Success. Outros browsers e responsividade ainda não validados.
 - O workflow não foi executado remotamente; não há remote Git configurado.

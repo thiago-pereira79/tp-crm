@@ -2,10 +2,11 @@ import Dexie, { type Table } from 'dexie';
 import type { Company, Contact, CoreData, Lead } from './core';
 import type { Deal } from './App';
 import { demoCoreData, readCoreData } from './core';
+import type { CustomerProfile, ContractRecord, OrderRecord, SurveyRecord } from './customerSuccess';
 
 type Metadata = { key: string; value: string };
-export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;owner:string;status:'Pendente'|'Concluída'};
-export type TicketRecord={id:string;title:string;customer:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string};
+export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;owner:string;status:'Pendente'|'Concluída'};
+export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string};
 export class TpCrmDatabase extends Dexie {
   leads!: Table<Lead,string>;
   companies!: Table<Company,string>;
@@ -13,6 +14,10 @@ export class TpCrmDatabase extends Dexie {
   opportunities!: Table<Deal,number>;
   activities!: Table<ActivityRecord,string>;
   tickets!: Table<TicketRecord,string>;
+  customerProfiles!: Table<CustomerProfile,string>;
+  contracts!: Table<ContractRecord,string>;
+  orders!: Table<OrderRecord,string>;
+  surveys!: Table<SurveyRecord,string>;
   metadata!: Table<Metadata,string>;
   constructor(){
     super('tp-crm-local');
@@ -30,6 +35,19 @@ export class TpCrmDatabase extends Dexie {
       opportunities:'&id, company, stage, owner, createdAt',
       activities:'&id, title, kind, dueAt, related, owner, status',
       tickets:'&id, title, customer, priority, status, assignee, createdAt',
+      metadata:'&key',
+    });
+    this.version(3).stores({
+      leads:'&id, name, company, email, stage, owner, archived',
+      companies:'&id, name, segment, owner, archived',
+      contacts:'&id, name, email, companyId, owner, archived',
+      opportunities:'&id, company, stage, owner, createdAt',
+      activities:'&id, title, kind, dueAt, companyId, related, owner, status',
+      tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',
+      customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',
+      contracts:'&id, companyId, renewalDate, status',
+      orders:'&id, companyId, orderDate, status',
+      surveys:'&id, companyId, contactId, kind, createdAt',
       metadata:'&key',
     });
   }
@@ -66,5 +84,40 @@ export async function initializeOpportunityDatabase(seed:Deal[]):Promise<Deal[]>
 }
 export async function saveOpportunityDatabase(deals:Deal[]):Promise<void>{
   await crmDb.transaction('rw',crmDb.opportunities,async()=>{await crmDb.opportunities.clear();await crmDb.opportunities.bulkPut(deals)});
+}
+export async function initializeCustomerSuccessDatabase():Promise<void>{
+  await initializeCoreDatabase();
+  await crmDb.transaction('rw',crmDb.customerProfiles,crmDb.contracts,crmDb.orders,crmDb.surveys,crmDb.metadata,async()=>{
+    if(await crmDb.metadata.get('customer-success-seed-v1'))return;
+    const addDays=(days:number)=>{const d=new Date();d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)};
+    const profiles:CustomerProfile[]=[
+      {companyId:'c-1',onboardingStatus:'Concluído',lastInteractionAt:addDays(-4)},
+      {companyId:'c-2',onboardingStatus:'Em andamento',lastInteractionAt:addDays(-26)},
+      {companyId:'c-3',onboardingStatus:'Concluído',lastInteractionAt:addDays(-74)},
+    ];
+    const contracts:ContractRecord[]=[
+      {id:'contract-1',companyId:'c-1',name:'Plano Enterprise — Anual',valueCents:9_600_000,startDate:addDays(-300),renewalDate:addDays(65),status:'Ativo'},
+      {id:'contract-2',companyId:'c-2',name:'Plano Growth — Anual',valueCents:5_400_000,startDate:addDays(-310),renewalDate:addDays(24),status:'Em renovação'},
+      {id:'contract-3',companyId:'c-3',name:'Plano Business — Anual',valueCents:3_600_000,startDate:addDays(-270),renewalDate:addDays(120),status:'Ativo'},
+    ];
+    const orders:OrderRecord[]=[
+      {id:'order-1',companyId:'c-1',number:'TP-1001',totalCents:2_400_000,orderDate:addDays(-140),status:'Concluído'},
+      {id:'order-2',companyId:'c-1',number:'TP-1048',totalCents:1_250_000,orderDate:addDays(-45),status:'Concluído'},
+      {id:'order-3',companyId:'c-2',number:'TP-1022',totalCents:850_000,orderDate:addDays(-95),status:'Concluído'},
+      {id:'order-4',companyId:'c-3',number:'TP-1090',totalCents:1_500_000,orderDate:addDays(-210),status:'Concluído'},
+    ];
+    const surveys:SurveyRecord[]=[
+      {id:'survey-1',companyId:'c-1',kind:'NPS',score:9,comment:'Atendimento consistente',createdAt:addDays(-18)},
+      {id:'survey-2',companyId:'c-1',kind:'CSAT',score:5,comment:'Implantação tranquila',createdAt:addDays(-18)},
+      {id:'survey-3',companyId:'c-2',kind:'NPS',score:6,comment:'Aguardando retorno de uma solicitação',createdAt:addDays(-32)},
+      {id:'survey-4',companyId:'c-2',kind:'CSAT',score:3,comment:'Tempo de resposta pode melhorar',createdAt:addDays(-32)},
+      {id:'survey-5',companyId:'c-3',kind:'NPS',score:4,comment:'Pouco contato recente',createdAt:addDays(-82)},
+    ];
+    await Promise.all([
+      crmDb.customerProfiles.bulkPut(profiles),crmDb.contracts.bulkPut(contracts),
+      crmDb.orders.bulkPut(orders),crmDb.surveys.bulkPut(surveys),
+      crmDb.metadata.put({key:'customer-success-seed-v1',value:'1'}),
+    ]);
+  });
 }
 export const defaultCoreSeed=demoCoreData;

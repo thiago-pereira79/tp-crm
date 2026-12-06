@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { searchOpportunities, sumOpportunityValues } from '../domain';
 import { convertLeadToContact, demoCoreData } from '../core';
 import { crmDb, initializeCoreDatabase, saveCoreDatabase } from '../database';
+import { calculateChurnRate, calculateCsat, calculateCustomerHealth, calculateMonthlyChurn, calculateNps, type ContractRecord, type SurveyRecord } from '../customerSuccess';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -45,5 +46,28 @@ describe('opportunities', () => {
     const result=convertLeadToContact({...demoCoreData,contacts:[...demoCoreData.contacts,existing]},'l-1',456);
     expect(result.contacts.filter(item=>item.email===existing.email)).toHaveLength(1);
     expect(result.leads.find(item=>item.id==='l-1')?.stage).toBe('Convertido');
+  });
+});
+
+describe('customer success rules',()=>{
+  const survey=(kind:SurveyRecord['kind'],score:number,id:string):SurveyRecord=>({id,companyId:'c-1',kind,score,comment:'',createdAt:'2026-12-01'});
+  it('calculates NPS and CSAT from valid responses only',()=>{
+    expect(calculateNps([survey('NPS',10,'a'),survey('NPS',9,'b'),survey('NPS',6,'c'),survey('NPS',2,'d')])).toBe(0);
+    expect(calculateCsat([survey('CSAT',5,'a'),survey('CSAT',4,'b'),survey('CSAT',3,'c'),survey('CSAT',8,'invalid')])).toBe(67);
+    expect(calculateNps([])).toBeNull();
+  });
+  it('calculates explainable health using related purchases, surveys, tickets and overdue activities',()=>{
+    const health=calculateCustomerHealth({companyId:'c-1',today:'2026-12-06',profile:{companyId:'c-1',onboardingStatus:'Concluído',lastInteractionAt:'2026-12-02'},contracts:[{id:'co',companyId:'c-1',name:'Anual',valueCents:1_000_000,startDate:'2026-01-01',renewalDate:'2027-02-01',status:'Ativo'}],orders:[{id:'o',companyId:'c-1',number:'TP-1',totalCents:2_000_000,orderDate:'2026-11-01',status:'Concluído'}],surveys:[survey('NPS',10,'a')],tickets:[{id:'t',title:'Problema',customer:'Atlas',companyId:'c-1',priority:'Alta',status:'Aberto',assignee:'QA',createdAt:'2026-12-01'}],activities:[{id:'a',title:'Retorno',kind:'Ligação',dueAt:'2026-12-01',related:'Atlas',companyId:'c-1',owner:'QA',status:'Pendente'}]});
+    expect(health.score).toBe(90);
+    expect(health.classification).toBe('Saudável');
+    expect(health.openTickets).toBe(1);
+    expect(health.overdueActivities).toBe(1);
+    expect(health.factors.find(f=>f.key==='support')?.score).toBe(8);
+  });
+  it('calculates churn against the starting active customer cohort',()=>{
+    const contracts:ContractRecord[]=[{id:'a',companyId:'c-1',name:'A',valueCents:1,startDate:'2026-01-01',renewalDate:'2027-01-01',status:'Cancelado',cancelledAt:'2026-12-05'},{id:'a2',companyId:'c-1',name:'A2',valueCents:1,startDate:'2026-02-01',renewalDate:'2027-02-01',status:'Cancelado',cancelledAt:'2026-12-05'},{id:'b',companyId:'c-2',name:'B',valueCents:1,startDate:'2026-01-01',renewalDate:'2027-01-01',status:'Ativo'}];
+    expect(calculateChurnRate(['c-1','c-2'],['c-1'])).toBe(50);
+    expect(calculateMonthlyChurn(contracts,'2026-12-01')).toBe(50);
+    expect(calculateChurnRate([],[])).toBeNull();
   });
 });

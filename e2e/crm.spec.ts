@@ -80,8 +80,14 @@ test('cria e resolve chamado demonstrativo', async ({ page }) => {
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
   const ticket = page.getByRole('row', { name: /Falha de sincronização E2E/ });
   await expect(ticket).toBeVisible();
+  await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
+  await ticket.getByRole('button',{name:'Pausar SLA Falha de sincronização E2E'}).click();
+  await expect(ticket.getByLabel('SLA Pausado para Falha de sincronização E2E')).toBeVisible();
+  await ticket.getByRole('button',{name:'Retomar SLA Falha de sincronização E2E'}).click();
+  await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
   await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Resolvido');
   await expect(ticket.getByLabel('Status do chamado Falha de sincronização E2E')).toHaveValue('Resolvido');
+  await expect(ticket.getByLabel('SLA Resolvido para Falha de sincronização E2E')).toBeVisible();
 });
 
 test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS com persistência',async({page})=>{

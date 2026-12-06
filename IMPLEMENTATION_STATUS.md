@@ -47,10 +47,11 @@
 - [x] Atividades/tarefas locais: criar, pesquisar, concluir e reabrir.
 - [x] Chamados locais: criar e atualizar prioridade/status (aberto, atendimento, resolvido).
 - [x] Atendimento local: criar chamados fictícios e atualizar prioridade/status.
-- [ ] SLA com cálculo de prazo, pausa, risco e escalonamento.
+- [x] SLA demonstrativo com prazo corrido por prioridade, sinalização de risco/estouro, pausa/retomada e resolução registrada.
+- [ ] Horário comercial, escalonamento automático e notificações de SLA.
 - [x] Carteira de clientes, Customer 360, Health Score explicado por fatores, onboarding, interações e plano de retenção.
 - [x] Contratos, renovação demonstrativa, pedidos, NPS e CSAT com persistência local.
-- [ ] SLA, alertas de renovação automatizados, trilha de auditoria e vínculo de tickets por empresa/contato.
+- [ ] Horário comercial e escalonamento do SLA, alertas de renovação automatizados, trilha de auditoria e vínculo de tickets por empresa/contato.
 
 ## Fases 4–6
 
@@ -62,11 +63,11 @@ Campanhas, automações, relatórios completos, auditoria, importação CSV, seg
 - `npm audit`: 0 vulnerabilidades.
 - `npm run typecheck`: passou.
 - `npm run lint`: passou.
-- `npm run test`: passou, 1 arquivo / 9 testes, incluindo NPS, CSAT, health score e churn.
-- `npm run test:e2e`: passou, 5 testes Chromium, incluindo Customer 360, contrato, pesquisa e persistência após recarga.
-- `npm run build`: passou. Entrada 321,64 kB minificada (98,92 kB gzip); gráfico 409,71 kB (117,00 kB gzip).
+- `npm run test`: passou, 1 arquivo / 11 testes, incluindo Customer Success, health score, churn e regras de SLA.
+- `npm run test:e2e`: passou, 5 fluxos Chromium; atendimento inclui criação, pausa, retomada e resolução do chamado.
+- `npm run build`: passou. Entrada 323,66 kB minificada (99,44 kB gzip); gráfico 409,71 kB (116,99 kB gzip).
 - `npm audit`: 0 vulnerabilidades. `npm ci` emitiu aviso de install-script para `fsevents`, sem falha.
 
 ## Próximos passos
 
-Ver [TRACEABILITY_MATRIX.md](docs/TRACEABILITY_MATRIX.md) para os estados por requisito. Próximos passos: SLA, importação/qualidade de dados, automações e relatórios, depois testes de interface em múltiplos viewports. O workflow GitHub Actions não foi executado remotamente.
+Ver [TRACEABILITY_MATRIX.md](docs/TRACEABILITY_MATRIX.md) para os estados por requisito. Próximos passos: horário comercial/escalonamento de SLA, importação/qualidade de dados, automações e relatórios, depois testes de interface em múltiplos viewports. O workflow GitHub Actions não foi executado remotamente.

@@ -6,7 +6,7 @@ import type { CustomerProfile, ContractRecord, OrderRecord, SurveyRecord } from 
 
 type Metadata = { key: string; value: string };
 export type ActivityRecord={id:string;title:string;kind:string;dueAt:string;related:string;companyId?:string;owner:string;status:'Pendente'|'Concluída'};
-export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string};
+export type TicketRecord={id:string;title:string;customer:string;companyId?:string;contactId?:string;priority:'Baixa'|'Normal'|'Alta';status:'Aberto'|'Em atendimento'|'Resolvido';assignee:string;createdAt:string;slaDueAt?:string;slaPausedAt?:string;slaPausedMs?:number;resolvedAt?:string};
 export class TpCrmDatabase extends Dexie {
   leads!: Table<Lead,string>;
   companies!: Table<Company,string>;

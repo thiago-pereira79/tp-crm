@@ -16,7 +16,7 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 12 | Oportunidades, valores e previsão | Em desenvolvimento | `src/App.tsx`, `src/database.ts` | Criação foi exercitada no navegador em etapa anterior | Edição, datas/forecast e relacionamento via IDs |
 | 13 | Pipeline drag-and-drop e histórico | Em desenvolvimento | `src/PipelineModule.tsx`, `src/App.tsx` | Mudança de etapa no UI ainda sem automação | Histórico imutável, filtros e testes E2E |
 | 14 | Atividades, agenda e histórico | Em desenvolvimento | `src/OperationsModule.tsx`, `src/database.ts` | Teste IndexedDB de status | Agenda/calendário e vínculos por FK |
-| 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/CustomerSuccessModule.tsx`, `src/database.ts` | E2E cria/resolve ticket; CSAT de carteira testado; SLA ainda sem regra | SLA, vínculo de ticket com empresa/contato, comunicação e escalonamento |
+| 15 | Tickets, prioridade, SLA, CSAT e escalonamento | Em desenvolvimento | `src/OperationsModule.tsx`, `src/ticketSla.ts`, `src/database.ts` | Testes de prazo por prioridade, risco/estouro e pausa/retomada; Playwright cria, pausa, retoma e resolve | Horário comercial, escalonamento/notificação automática, CSAT vinculado ao ticket e vínculo de empresa/contato |
 | 16 | Customer Success, carteira, onboarding, health, churn, NPS | Em desenvolvimento | `src/CustomerSuccessModule.tsx`, `src/customerSuccess.ts`, `src/database.ts` | 9 unitários; E2E de Customer 360, onboarding, interação, retenção, contrato, NPS e persistência após recarga | Alertas/renovação automatizados, vínculo integral de suporte e governança do histórico |
 | 17 | Campanhas, segmentação e RFM/ABC | Não iniciado | — | — | Modelo e campanhas locais |
 | 18 | Regras e automações | Não iniciado | — | — | Gatilhos, ações, execuções e idempotência |
@@ -33,7 +33,7 @@ Status distingue implementação de validação. “Validado” significa que o 
 | 29 | Preferências, tema, dados, notificações e restauração | Não iniciado | — | — | Central de configurações integrada |
 | 30 | Privacidade e limitações de segurança explícitas | Validado | `docs/SECURITY_LIMITATIONS.md`, `src/Login.tsx` | Inspeção documental/UI | Verificar ausência de rede por automação |
 | 31 | Performance, lazy loading e dados locais | Validado | `src/PerformanceChart.tsx`, Vite | Build: entrada 294,51 kB; gráfico 409,71 kB | Perfil em dispositivos modestos |
-| 32 | Unit, integração, E2E e browsers | Em desenvolvimento | `src/__tests__/domain.test.ts`, `e2e/crm.spec.ts`, Vitest, Playwright | 9 Vitest + 5 Playwright Chromium aprovados | Firefox, WebKit e matriz mobile continuam pendentes |
+| 32 | Unit, integração, E2E e browsers | Em desenvolvimento | `src/__tests__/domain.test.ts`, `e2e/crm.spec.ts`, Vitest, Playwright | Validar suite ampliada com 11 unit tests e 5 Playwright Chromium | Firefox, WebKit e matriz mobile continuam pendentes |
 | 33 | GitHub Pages, CI, base path e subdiretório | Em desenvolvimento | `vite.config.ts`, `.github/workflows/deploy.yml` | Build local; workflow não executado no GitHub | Testar workflow real após autorização e remoto |
 | 34 | Documentação técnica e case | Em desenvolvimento | `README.md`, `docs/` | Arquivos revisados | Completar glossários, screenshots e EN |
 | 35 | Exploração guiada para recrutadores | Em desenvolvimento | `src/Login.tsx` | Botão de entrada rápida | Jornadas guiadas/overlay por cenário |
@@ -46,5 +46,6 @@ Status distingue implementação de validação. “Validado” significa que o 
 ## Evidências resumidas do checkpoint
 
 - `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test`, `npm run test:e2e`, `npm run build` e `npm audit` passaram nesta etapa.
-- Playwright Test configurado em `playwright.config.ts`; 5 testes Chromium executados com sucesso, incluindo a persistência das alterações de Customer Success. Outros browsers e responsividade ainda não validados.
+- Playwright Test configurado em `playwright.config.ts`; 11 testes Vitest e 5 testes Chromium executados. Customer Success e pausa/retomada do SLA cobertos. Outros browsers e responsividade ainda não validados.
+- Preview local do build respondeu HTTP 200 para HTML, JS e CSS usando caminhos relativos.
 - O workflow não foi executado remotamente; não há remote Git configurado.

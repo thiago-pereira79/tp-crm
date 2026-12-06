@@ -4,6 +4,7 @@ import { searchOpportunities, sumOpportunityValues } from '../domain';
 import { convertLeadToContact, demoCoreData } from '../core';
 import { crmDb, initializeCoreDatabase, saveCoreDatabase } from '../database';
 import { calculateChurnRate, calculateCsat, calculateCustomerHealth, calculateMonthlyChurn, calculateNps, type ContractRecord, type SurveyRecord } from '../customerSuccess';
+import { slaDeadline, ticketSlaState, toggleTicketSla } from '../ticketSla';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -69,5 +70,25 @@ describe('customer success rules',()=>{
     expect(calculateChurnRate(['c-1','c-2'],['c-1'])).toBe(50);
     expect(calculateMonthlyChurn(contracts,'2026-12-01')).toBe(50);
     expect(calculateChurnRate([],[])).toBeNull();
+  });
+});
+
+describe('ticket SLA rules',()=>{
+  const createdAt='2026-12-01T00:00:00.000Z';
+  const ticket={id:'t-1',title:'Acesso',customer:'Atlas',priority:'Alta' as const,status:'Aberto' as const,assignee:'QA',createdAt};
+  it('assigns a response deadline by priority and detects risk and breach',()=>{
+    expect(slaDeadline('Alta',createdAt)).toBe('2026-12-01T04:00:00.000Z');
+    expect(slaDeadline('Normal',createdAt)).toBe('2026-12-01T08:00:00.000Z');
+    expect(ticketSlaState({...ticket,slaDueAt:slaDeadline('Alta',createdAt)},Date.parse('2026-12-01T03:30:00Z'))).toBe('Em risco');
+    expect(ticketSlaState({...ticket,slaDueAt:slaDeadline('Alta',createdAt)},Date.parse('2026-12-01T04:01:00Z'))).toBe('Estourado');
+  });
+  it('pauses and resumes elapsed SLA time and closes the clock on resolution',()=>{
+    const dueAt=slaDeadline('Alta',createdAt);
+    const paused=toggleTicketSla({...ticket,slaDueAt:dueAt},Date.parse('2026-12-01T01:00:00Z'));
+    expect(ticketSlaState({...ticket,...paused,slaDueAt:dueAt},Date.parse('2026-12-01T05:00:00Z'))).toBe('Pausado');
+    const resumed=toggleTicketSla({...ticket,...paused,slaDueAt:dueAt},Date.parse('2026-12-01T01:10:00Z'));
+    expect(resumed.slaDueAt).toBe('2026-12-01T04:10:00.000Z');
+    expect(resumed.slaPausedMs).toBe(600_000);
+    expect(ticketSlaState({...ticket,status:'Resolvido'})).toBe('Resolvido');
   });
 });

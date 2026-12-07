@@ -29,13 +29,14 @@
 
 - `npm ci`: aprovado (183 adicionados, 184 auditados); aviso de script opcional `fsevents@2.3.3` não autorizado.
 - Typecheck e lint: passaram após a entrega de backup/configurações.
-- Vitest: 28/28 passaram; inclui exportar/restaurar stores, e recusar relacionamento inexistente antes de mutar a base.
-- Playwright: 19/20 passaram. Os 16 testes Chromium da suíte funcional e os smoke de WebKit desktop e Chromium Pixel emulado passaram; o novo teste de configurações exporta e reimporta arquivo JSON, e valida tema/locale após reload. Firefox falhou no lançamento, antes de `page.goto`, com `Could not find profile folder`. A repetição isolada com `TMPDIR=/tmp` reproduziu o erro. Playwright 1.65/Firefox 159 build 1572 instalados; permissões do diretório temporário conferidas. `npx playwright install --force firefox` está em execução para reparar somente o binário Playwright gerenciado.
+- Vitest: 29/29 passaram; inclui exportar/restaurar stores, rejeitar relacionamento inexistente antes de mutar a base e restaurar o seed original.
+- Playwright release: 21/22 passaram. Os cenários Chromium funcionais e smoke WebKit desktop/Chromium mobile emulado passaram; Firefox falhou no launch, antes de `page.goto`, com `Could not find profile folder`. A repetição isolada com `TMPDIR=/tmp` e reinstalação forçada do Firefox Playwright reproduziram o erro.
 - Nenhum Firefox, WebKit mobile, dispositivo físico, matriz completa de viewports, axe/WCAG ou Lighthouse foi validado. Um fluxo parcial foi exercitado em subpath com build estático, mas não todas as rotas/deep links.
-- Resultado de `npm run test:e2e` após adicionar a demonstração: 20 aprovados / 1 falha antes da aplicação no Firefox. A falha é a mesma limitação documentada no QA Report.
+- Resultado da última suíte completa `npm run test:e2e`: 21 aprovados / 1 falha antes da aplicação no Firefox. A falha é a mesma limitação documentada no QA Report.
 
 ## Demonstração guiada
 
 - Teste Chromium direcionado: gestão comercial inicia em Leads, avança para Pipeline, retorna, reinicia e sai; todas as seis jornadas são exibidas.
+- Teste Chromium direcionado e Vitest: restauração da demonstração pede confirmação, remove registro de visitante e repõe os dados seed do CRM, preservando o restante do navegador.
 - Perfis/jornadas restantes e acessibilidade do overlay não foram validados; o teste direcionado não substitui a suíte E2E completa.
 - A aplicação buildada, npm audit e `git diff --check` aguardam a rodada final pós-edições.

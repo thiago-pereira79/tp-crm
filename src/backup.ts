@@ -1,4 +1,6 @@
 import { crmDb } from './database';
+import { initializeCampaignDatabase, initializeCoreDatabase, initializeCustomerSuccessDatabase, initializeOpportunityDatabase } from './database';
+import { initialDeals } from './demoSalesData';
 
 export const CRM_BACKUP_SCHEMA_VERSION = 1;
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
@@ -69,5 +71,27 @@ export async function restoreCrmBackup(backup: BackupPayload): Promise<void> {
       if (records.length) await table.bulkAdd(records);
     }
   });
+}
+
+export async function restoreOriginalDemoDatabase(): Promise<void> {
+  const legacyCore = localStorage.getItem('tpcrm-core-v1');
+  const legacyDeals = localStorage.getItem('tpcrm-deals-v2');
+  localStorage.removeItem('tpcrm-core-v1');
+  localStorage.removeItem('tpcrm-deals-v2');
+  try {
+    await crmDb.transaction('rw', crmDb.tables, async () => {
+      for (const table of crmDb.tables) await table.clear();
+      await initializeCoreDatabase();
+      await initializeOpportunityDatabase(initialDeals);
+      await initializeCustomerSuccessDatabase();
+      await initializeCampaignDatabase();
+    });
+    localStorage.setItem('tpcrm-theme', 'light');
+    localStorage.setItem('tpcrm-language', 'pt-BR');
+  } catch (error) {
+    if (legacyCore !== null) localStorage.setItem('tpcrm-core-v1', legacyCore);
+    if (legacyDeals !== null) localStorage.setItem('tpcrm-deals-v2', legacyDeals);
+    throw error;
+  }
 }
 

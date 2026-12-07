@@ -17,6 +17,7 @@ import ReportsModule from './ReportsModule';
 import SettingsModule from './SettingsModule';
 import DemoGuideModule, { GuidedTourOverlay } from './DemoGuideModule';
 import { type GuidedJourney } from './demoGuides';
+import { initialDeals } from './demoSalesData';
 import { downloadCsv } from './csv';
 import { crmDb, initializeCoreDatabase, initializeOpportunityDatabase, saveOpportunityDatabase } from './database';
 import { dispatchDomainEvent } from './automationEngine';
@@ -27,12 +28,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 const PerformanceChart=lazy(()=>import('./PerformanceChart'));
 
 export type Deal = { id: number; company: string; owner: string; value: number; stage: string; color: string; createdAt: string;sourceLeadId?:string };
-const initialDeals: Deal[] = [
-  { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação', color: 'violet', createdAt: '2026-12-01' },
-  { id: 2, company: 'Orbe Consultoria', owner: 'Rafael Lima', value: 1_850_000, stage: 'Proposta', color: 'blue', createdAt: '2026-12-02' },
-  { id: 3, company: 'Vertex Soluções', owner: 'Ana Ribeiro', value: 3_200_000, stage: 'Qualificação', color: 'amber', createdAt: '2026-12-03' },
-  { id: 4, company: 'Norte Logística', owner: 'Pedro Alves', value: 1_275_000, stage: 'Prospecção', color: 'slate', createdAt: '2026-12-04' },
-];
 const roleNames:Record<DemoRole,string>={'Administrador':'Mariana Costa','Gestor comercial':'Rafael Lima','Analista de CRM':'Camila Nunes','Consultor comercial':'Ana Ribeiro','Analista de Customer Success':'Julia Martins','Analista de atendimento':'Pedro Alves'};
 const roleAccess:Record<DemoRole,string[]>={'Administrador':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Atividades','Atendimento','Customer Success','Campanhas','Inteligência','Insights','Relatórios','Automações','Auditoria','Notificações','Qualidade de dados'],'Gestor comercial':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Atividades','Campanhas','Inteligência','Insights','Relatórios','Notificações'],'Analista de CRM':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Campanhas','Inteligência','Insights','Relatórios','Auditoria','Notificações','Qualidade de dados'],'Consultor comercial':['Visão geral','Leads','Contatos','Oportunidades','Pipeline','Atividades','Notificações'],'Analista de Customer Success':['Visão geral','Contatos','Empresas','Customer Success','Atividades','Atendimento','Inteligência','Insights','Relatórios','Notificações'],'Analista de atendimento':['Visão geral','Contatos','Atividades','Atendimento','Notificações']};
 const monthLabels = new Intl.DateTimeFormat('pt-BR',{month:'short'});

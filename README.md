@@ -33,6 +33,8 @@ Credenciais: `demo@example.com` / `Demo@123`. O botão “Explorar demonstraçã
 
 A área Configurações permite persistir o tema claro/escuro/sistema, a preferência de locale e exportar/restaurar um backup JSON versionado das stores IndexedDB do CRM. A restauração valida o conteúdo, solicita confirmação e opera nas tabelas pertencentes ao TP CRM em transação. Não inclui sessão nem credenciais. O seletor de idioma ainda não traduz integralmente a interface; a cobertura pt-BR/en/es permanece pendente.
 
+Nas mesmas Configurações há uma ação de restauração do seed demonstrativo, que substitui os registros locais do CRM e tema/idioma após confirmação explícita.
+
 Para inspecionar status de release, cobertura por requisito e limitações, consulte [Release Checklist](docs/RELEASE_CHECKLIST.md), [Release Blockers](docs/RELEASE_BLOCKERS.md), [QA Report](docs/QA_REPORT.md) e [Release Notes](docs/RELEASE_NOTES_1.0.md). O produto não está apto a publicação.
 
 O menu lateral inclui Demonstração guiada com seis jornadas curtas que navegam pelos módulos reais e uma seção Sobre o projeto. A jornada não executa alterações automaticamente e pode ser encerrada a qualquer momento.

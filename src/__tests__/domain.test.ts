@@ -16,7 +16,7 @@ import { evaluateTemporalEvents } from '../automationEngine';
 import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
 import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
 import { eligibleCampaignLeads } from '../campaignAudience';
-import { exportCrmBackup, restoreCrmBackup, validateCrmBackup } from '../backup';
+import { exportCrmBackup, restoreCrmBackup, validateCrmBackup, restoreOriginalDemoDatabase } from '../backup';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -82,6 +82,22 @@ describe('backup local versionado',()=>{
     (bad.tables.contacts as Array<Record<string,unknown>>)[0].companyId='missing-company';
     expect(()=>validateCrmBackup(bad)).toThrow(/Relacionamento inválido/);
     expect(await crmDb.leads.count()).toBe(before);
+    await crmDb.delete();
+  });
+  it('restores only TP CRM stores to the original fictional demo seed',async()=>{
+    await crmDb.delete(); await crmDb.open(); await initializeCoreDatabase();
+    await crmDb.leads.add({id:'visitor-record',name:'Visitante',company:'Empresa visitante',email:'visitor@example.test',source:'Manual',stage:'Novo',owner:'QA'});
+    const entries=new Map<string,string>();
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>entries.set(key,value),removeItem:(key:string)=>entries.delete(key),clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage});
+    entries.set('tpcrm-theme','dark'); entries.set('tpcrm-language','en');
+    await restoreOriginalDemoDatabase();
+    expect(await crmDb.leads.get('visitor-record')).toBeUndefined();
+    expect((await crmDb.leads.toArray()).map(lead=>lead.id).sort()).toEqual(['l-1','l-2','l-3']);
+    expect(await crmDb.opportunities.count()).toBe(4);
+    expect(await crmDb.orders.count()).toBe(4);
+    expect(entries.get('tpcrm-theme')).toBe('light');
+    expect(entries.get('tpcrm-language')).toBe('pt-BR');
+    delete (globalThis as {localStorage?:Storage}).localStorage;
     await crmDb.delete();
   });
 });

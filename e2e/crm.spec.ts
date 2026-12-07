@@ -55,6 +55,28 @@ test('preferências persistem e backup local pode ser validado e restaurado',asy
  await expect(page.locator('html')).toHaveAttribute('lang','en');
 });
 
+test('restauração demonstrativa pede confirmação e repõe somente o conjunto fictício TP CRM',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await page.getByRole('button',{name:'Novo registro'}).click();
+ await page.getByLabel('Nome').fill('Registro a substituir');
+ await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Empresa visitante');
+ await page.getByLabel('E-mail').fill('visitante@reset.example');
+ await page.getByLabel('Origem').fill('Manual');
+ await page.getByLabel('Responsável').fill('Mariana Costa');
+ await page.getByRole('button',{name:'Salvar'}).click();
+ await expect(page.getByRole('row',{name:/Registro a substituir/})).toBeVisible();
+ await page.locator('.sidebar-bottom .nav-link').filter({hasText:'Configurações'}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ const reload=page.waitForNavigation();
+ await page.getByRole('button',{name:'Restaurar dados da demonstração'}).click();
+ await expect(page.getByText('Demonstração original restaurada.')).toBeVisible();
+ await reload;
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await expect(page.getByRole('row',{name:/Bruno Martins/})).toBeVisible();
+ await expect(page.getByRole('row',{name:/Registro a substituir/})).toHaveCount(0);
+});
+
 test('demonstração guiada percorre módulos reais e pode avançar, voltar, sair e reiniciar',async({page})=>{
  await enterDemo(page,'Analista de CRM',true);
  await page.getByRole('button',{name:'Demonstração guiada',exact:true}).click();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Upload, Palette, Database, ShieldCheck } from 'lucide-react';
-import { exportCrmBackup, parseCrmBackupFile, restoreCrmBackup } from './backup';
+import { exportCrmBackup, parseCrmBackupFile, restoreCrmBackup, restoreOriginalDemoDatabase } from './backup';
 import type { DemoRole } from './Login';
 
 type Props = { profile: DemoRole; theme: string; language: string; onTheme: (value: string) => void; onLanguage: (value: string) => void; onNotify: (message: string) => void };
@@ -31,6 +31,13 @@ export default function SettingsModule({ profile, theme, language, onTheme, onLa
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao restaurar. A transação foi revertida.'); }
     finally { setBusy(false); }
   };
+  const resetDemo = async () => {
+    if (!window.confirm('A demonstração original substituirá leads, contatos, empresas, oportunidades, atividades, chamados, carteira, contratos, pedidos, pesquisas, campanhas, segmentos, eventos, auditoria, regras e notificações deste TP CRM, além de redefinir tema/idioma. Esta ação não pode ser desfeita sem um backup. Continuar?')) return;
+    setBusy(true); setError('');
+    try { await restoreOriginalDemoDatabase(); onNotify('Demonstração original restaurada.'); window.setTimeout(()=>window.location.reload(),600); }
+    catch (cause) { setError(cause instanceof Error ? `A demonstração não foi restaurada: ${cause.message}` : 'Falha ao restaurar a demonstração.'); }
+    finally { setBusy(false); }
+  };
   return <div className="settings-module">
     <section className="card settings-card"><div className="settings-card-head"><Palette/><div><h2>Preferências de aparência</h2><p>Preferências persistidas neste navegador. A cobertura de tradução ainda é parcial.</p></div></div>
       <div className="settings-fields"><label>Tema<select value={theme} onChange={event => onTheme(event.target.value)}><option value="light">Claro</option><option value="dark">Escuro</option><option value="system">Preferência do sistema</option></select></label><label>Idioma<select value={language} onChange={event => onLanguage(event.target.value)}><option value="pt-BR">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option></select></label></div><p className="settings-warning">O tema é aplicado à estrutura principal e persiste. A seleção de idioma persiste e define o locale do documento; as traduções completas das telas ainda estão pendentes.</p>
@@ -41,6 +48,7 @@ export default function SettingsModule({ profile, theme, language, onTheme, onLa
       {fileName && backup && <div className="backup-preview" role="status"><b>{fileName}</b><span>Versão {backup.schemaVersion} · {new Date(backup.exportedAt).toLocaleString()}</span><p>{Object.entries(counts).map(([name, count]) => `${name}: ${count}`).join(' · ')}</p><button className="button primary" disabled={busy} onClick={() => void confirmRestore()}>Confirmar restauração</button></div>}
       {error && <p className="settings-error" role="alert">{error}</p>}
       <p className="settings-warning">A restauração substitui os stores do CRM numa transação IndexedDB. Preferências visuais e a sessão demonstrativa ficam neste navegador. Exportações contêm os dados fictícios e/ou registros criados localmente; mantenha o arquivo protegido.</p>
+      <div className="demo-reset"><div><b>Restaurar demonstração original</b><p>Substitui os dados locais do CRM pelo conjunto fictício inicial e redefine tema/idioma. Faça um backup se quiser preservar alterações.</p></div><button className="button secondary" disabled={busy} onClick={()=>void resetDemo()}>Restaurar dados da demonstração</button></div>
     </section>
   </div>;
 }

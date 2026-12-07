@@ -127,3 +127,41 @@ Não foram testadas todas as rotas e larguras pedidas, WCAG 2.2 AA, Lighthouse, 
 - Nem cada mutação e cada perfil demonstrativo têm E2E próprio de sucesso/falha. A matriz explicita cobertura e lacunas. Eventos derivados de scoring/automation são processados após o commit base; ações próprias do motor mantêm sua transação.
 - Reset/backup ainda não têm fault-injection E2E para cada etapa. A auditoria é local e mutável, sem garantias de não repúdio/imutabilidade.
 - Status desta sprint: **Implementado, aguardando validação comportamental exaustiva**. Fases 4/5 e release continuam incompletas; RB-01, RB-02 e RB-06 seguem registrados.
+## Sprint 01.1 — encerramento da auditoria transversal (6 de dezembro de 2026)
+
+### Baseline e contexto
+
+- HEAD inicial confirmado: `d8090a9` (`feat: strengthen transactional audit coverage`); árvore limpa antes do trabalho. O anexo original e `docs/MASTER_PROMPT.md` correspondem byte a byte (`cmp` exit 0).
+- `npm ci` passou (183 pacotes, 184 auditados; 0 vulnerabilidades). Aviso mantido sem autorização: script opcional `fsevents@2.3.3` não aprovado; nenhuma dependência alterada.
+- Matriz: 26 grupos/linhas de inventário; 23 grupos auditáveis com evento/trilha descritos; três exceções são preferências/sessão, seed e migrações. As linhas agrupam verbos, então evidência representativa não equivale a teste dedicado de toda variante.
+
+### Implementação e falhas controladas
+
+- Reset passou a receber o usuário demonstrativo ativo. Chaves exclusivas do TP CRM em LocalStorage são snapshotadas; se escrita de preferência ou transação IndexedDB falhar, tenta restaurar os valores anteriores. Não se declara atomicidade conjunta entre LocalStorage e IndexedDB.
+- Filtro por perfil adicionado à consulta de auditoria. E2E cobre menus para os seis perfis, acesso ao módulo de auditoria para Admin e Analista de CRM e snapshots com os atores Camila/Mariana.
+- Fault injection executada em oito casos/pontos: gravação de audit no Core; evento e audit na restauração (2); audit no reset; falha transitória de LocalStorage no reset; audit em merge; audit em CSV; audit em automação. Transações revertidas sem mutação/evento de sucesso parcial nos casos testados. Reset conserva chave externa não relacionada ao TP CRM.
+- Cobertura de navegador expandida para cancelamento/sucesso de reset, backup restaurado com audit histórico, pedido de Customer Success, leitura de notificação, edição de regra, pausa/retomada SLA, identificação de ator/perfil e filtro por perfil.
+
+### Comandos e resultados
+
+| Comando | Resultado |
+|---|---|
+| `npm ci` | Aprovado; 183 pacotes instalados, 184 auditados; aviso opcional de `fsevents` mantido |
+| `npm run typecheck` | Aprovado |
+| `npm run lint` | Aprovado |
+| `npm run test` | 44/44 Vitest aprovados |
+| `npm run test:e2e` | 22 aprovados; Firefox falhou antes da aplicação: `Could not find profile folder` |
+| `npx playwright test --project=chromium` | 20/20 aprovados isoladamente |
+| WebKit desktop / Chromium mobile | 1 smoke cada aprovado na suíte completa; não é paridade funcional completa |
+| `npm run build` | Aprovado; 2.204 módulos; JS principal 493,49 kB min / 142,67 kB gzip; gráfico lazy 409,71 / 116,99 kB |
+| `npm audit --audit-level=low` | 0 vulnerabilidades reportadas |
+| `git diff --check` | Aprovado após remoção de linha em branco extra no CHANGELOG |
+
+- Preview do build em `http://127.0.0.1:4176/`: Chromium criou lead, filtrou a auditoria pelo perfil, conferiu snapshots/`usuarioDemoId`/perfil, recarregou e confirmou persistência. `pageerror`: 0. Este fluxo não substitui cobertura completa de preview em todas as rotas.
+- Firefox manteve exatamente o erro de launch anterior à página: `firefox-1572/.../firefox/Nightly.app/.../MacOS/firefox -no-remote -headless -profile <tmp>/playwright_firefoxdev_profile-* -juggler-pipe -silent`, stderr `Could not find profile folder.` Nenhuma reinstalação repetida nesta rodada; navegador permanece não validado.
+
+### Status e limites
+
+- A responsabilidade funcional fica **parcial**, não concluída: a matriz enumera verbos sem assertions próprias (p.ex. arquivos Core arquivados/excluídos, variantes de editar/cancelar campanha/contrato, transferência de FK de mesclagem de lead/contato e alguns snapshots de falha). O perfil cobre menu e filtro de auditoria, mas os serviços não possuem um guard central baseado na matriz; os menus são somente demonstrações locais, conforme RB-07.
+- O MASTER PROMPT foi confirmado integralmente pelo hash/comparação com o anexo disponível; nenhuma limitação de integridade da fonte foi encontrada.
+- Nenhum remoto, push, publicação ou alteração de schema. Commit desta rodada será informado depois da criação local.

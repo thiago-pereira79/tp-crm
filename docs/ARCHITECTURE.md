@@ -44,3 +44,8 @@ Mutação Core usa `persistCoreMutation` em `src/governance.ts`, que calcula del
 O hook `auditLogs.creating` adiciona `actorId` derivado da identidade demonstrativa e `profile` conhecido sem acrescentar store, índice ou versão; usuários não reconhecidos são marcados explicitamente. Operações automatizadas carregam `automationId` quando disponível. Backup restaurado preserva os logs importados e acrescenta seu próprio evento/audit na transação; reset limpa o histórico anterior explicitamente e grava `demo.reset` na transação do reset. Seed/migração e preferências/session ficam fora de auditoria de negócio. O log local é editável pelo visitante e não possui garantia de imutabilidade.
 
 Inventário de caminhos e exceções: [AUDIT_COVERAGE_MATRIX.md](AUDIT_COVERAGE_MATRIX.md). Teste transacional injeta falha ao gravar a auditoria de mutação Core e verifica rollback do registro e evento.
+## Sprint 01.1 — audit and reset recovery
+
+IndexedDB mutations continue to persist their domain event and audit record in the same Dexie transaction where applicable. `restoreOriginalDemoDatabase(actor)` must additionally reset the app-owned LocalStorage keys; IndexedDB and LocalStorage cannot be one atomic transaction. The reset snapshots the four TP CRM-owned legacy/preference keys, applies the desired preferences before the IndexedDB transaction, and compensates them if either phase fails. If browser storage remains unavailable during compensation, recovery cannot be guaranteed. It does not clear unrelated origin storage.
+
+Audit actor metadata maps the six demo names to their profile in the Dexie creating hook. `roleAccess` is a client-side navigation matrix only; it does not create a security boundary or centrally guard service calls. See RB-07.

@@ -78,12 +78,16 @@ export async function restoreCrmBackup(backup: BackupPayload, actor='Administrad
   });
 }
 
-export async function restoreOriginalDemoDatabase(): Promise<void> {
-  const legacyCore = localStorage.getItem('tpcrm-core-v1');
-  const legacyDeals = localStorage.getItem('tpcrm-deals-v2');
-  localStorage.removeItem('tpcrm-core-v1');
-  localStorage.removeItem('tpcrm-deals-v2');
+export async function restoreOriginalDemoDatabase(actor='Administrador TP CRM'): Promise<void> {
+  const storageKeys=['tpcrm-core-v1','tpcrm-deals-v2','tpcrm-theme','tpcrm-language'] as const;
+  const previousStorage=Object.fromEntries(storageKeys.map(key=>[key,localStorage.getItem(key)]));
   try {
+    // IndexedDB and LocalStorage cannot share a transaction. Update only TP CRM keys first;
+    // if the IndexedDB transaction fails, restore their exact prior values as compensation.
+    localStorage.removeItem('tpcrm-core-v1');
+    localStorage.removeItem('tpcrm-deals-v2');
+    localStorage.setItem('tpcrm-theme','light');
+    localStorage.setItem('tpcrm-language','pt-BR');
     await crmDb.transaction('rw', crmDb.tables, async () => {
       for (const table of crmDb.tables) await table.clear();
       await initializeCoreDatabase();
@@ -91,14 +95,11 @@ export async function restoreOriginalDemoDatabase(): Promise<void> {
       await initializeCustomerSuccessDatabase();
       await initializeCampaignDatabase();
       const occurredAt=new Date().toISOString(),correlationId=crypto.randomUUID(),eventId=crypto.randomUUID();
-      await crmDb.domainEvents.add({id:eventId,type:'demo.reset',entity:'system',recordId:'crm-database',occurredAt,origin:'manual',actor:'Administrador TP CRM',correlationId,payload:{scope:'TP CRM stores; previous history replaced'}});
-      await crmDb.auditLogs.add({id:crypto.randomUUID(),entity:'system',recordId:'crm-database',action:'demo.reset',occurredAt,actor:'Administrador TP CRM',origin:'manual',result:'success',correlationId,changedFields:['demo-data','domain-events','audit-logs','automation-runs','notifications'],after:{scope:'TP CRM stores; previous history replaced'},eventId});
+      await crmDb.domainEvents.add({id:eventId,type:'demo.reset',entity:'system',recordId:'crm-database',occurredAt,origin:'manual',actor,correlationId,payload:{scope:'TP CRM stores; previous history replaced'}});
+      await crmDb.auditLogs.add({id:crypto.randomUUID(),entity:'system',recordId:'crm-database',action:'demo.reset',occurredAt,actor,origin:'manual',result:'success',correlationId,changedFields:['demo-data','domain-events','audit-logs','automation-runs','notifications'],after:{scope:'TP CRM stores; previous history replaced'},eventId});
     });
-    localStorage.setItem('tpcrm-theme', 'light');
-    localStorage.setItem('tpcrm-language', 'pt-BR');
   } catch (error) {
-    if (legacyCore !== null) localStorage.setItem('tpcrm-core-v1', legacyCore);
-    if (legacyDeals !== null) localStorage.setItem('tpcrm-deals-v2', legacyDeals);
+    for(const key of storageKeys){const value=previousStorage[key];try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}catch{/* Preserve the original failure; browser storage may remain unavailable. */}}
     throw error;
   }
 }

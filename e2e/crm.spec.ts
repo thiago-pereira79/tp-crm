@@ -18,6 +18,7 @@ test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
     ['Analista de Customer Success', ['Contatos', 'Empresas', 'Customer Success', 'Atividades', 'Atendimento', 'Inteligência', 'Insights', 'Relatórios', 'Notificações']],
     ['Analista de atendimento', ['Contatos', 'Atividades', 'Atendimento', 'Notificações']],
   ] as const;
+  const auditProfiles = new Set(['Administrador','Analista de CRM']);
   await enterDemo(page);
   for (const [role, visible] of cases) {
     await page.getByLabel('Trocar perfil demonstrativo').selectOption(role);
@@ -26,6 +27,13 @@ test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
       const button = page.locator('nav').getByRole('button', { name: module, exact: true });
       if ((visible as readonly string[]).includes(module)) await expect(button).toBeVisible();
       else await expect(button).toHaveCount(0);
+    }
+    const auditLink=page.locator('nav').getByRole('button',{name:'Auditoria',exact:true});
+    if(auditProfiles.has(role)){
+      await auditLink.click();
+      await expect(page.getByText('eventos de auditoria local')).toBeVisible();
+    }else{
+      await expect(auditLink).toHaveCount(0);
     }
   }
   await page.getByRole('button', { name: 'Sair da demonstração' }).click();
@@ -53,6 +61,12 @@ test('preferências persistem e backup local pode ser validado e restaurado',asy
  await page.reload();
  await expect(page.locator('.app-shell')).toHaveAttribute('data-theme','dark');
  await expect(page.locator('html')).toHaveAttribute('lang','en');
+ await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+ const backupRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:'backup.restored'})});
+ await expect(backupRow).toBeVisible();
+ await expect(backupRow).toContainText('Mariana Costa');
+ await backupRow.getByRole('button',{name:'Detalhes'}).click();
+ await expect(page.locator('.governance-detail pre')).toContainText('"perfil": "Administrador"');
 });
 
 test('restauração demonstrativa pede confirmação e repõe somente o conjunto fictício TP CRM',async({page})=>{
@@ -75,6 +89,35 @@ test('restauração demonstrativa pede confirmação e repõe somente o conjunto
  await page.getByRole('button',{name:'Leads',exact:true}).click();
  await expect(page.getByRole('row',{name:/Bruno Martins/})).toBeVisible();
  await expect(page.getByRole('row',{name:/Registro a substituir/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+ const resetRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:'demo.reset'})});
+ await expect(resetRow).toBeVisible();
+ await page.getByLabel('Filtrar perfil').selectOption('Administrador');
+ await expect(resetRow).toHaveCount(1);
+ await resetRow.getByRole('button',{name:'Detalhes'}).click();
+ await expect(page.locator('.governance-detail pre')).toContainText('"perfil": "Administrador"');
+});
+
+test('cancelar reset não altera a base nem cria auditoria',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await page.getByRole('button',{name:'Novo registro'}).click();
+ await page.getByLabel('Nome').fill('Persistir após cancelar');
+ await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Empresa local');
+ await page.getByLabel('E-mail').fill('cancelar-reset@e2e.example');
+ await page.getByLabel('Origem').fill('Manual');
+ await page.getByLabel('Responsável').fill('Mariana Costa');
+ await page.getByRole('button',{name:'Salvar'}).click();
+ await page.locator('.sidebar-bottom .nav-link').filter({hasText:'Configurações'}).click();
+ page.once('dialog',dialog=>dialog.dismiss());
+ await page.getByRole('button',{name:'Restaurar dados da demonstração'}).click();
+ await expect(page.getByText(/A demonstração não foi restaurada/)).toHaveCount(0);
+ await page.getByRole('button',{name:'Leads',exact:true}).click();
+ await expect(page.getByRole('row',{name:/Persistir após cancelar/})).toBeVisible();
+ await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+ await page.getByLabel('Filtrar ação').selectOption({label:'Todas'});
+ await page.getByLabel('Pesquisar auditoria').fill('demo.reset');
+ await expect(page.getByText('Nenhum registro de auditoria corresponde aos filtros.')).toBeVisible();
 });
 
 test('demonstração guiada percorre módulos reais e pode avançar, voltar, sair e reiniciar',async({page})=>{
@@ -189,6 +232,8 @@ test('converte lead em contato ligado à empresa e mantém dados após recarga',
   const auditDetail=page.locator('.governance-detail');
   await expect(auditDetail).toContainText('Qualificado');
   await expect(auditDetail).toContainText('Convertido');
+  await expect(auditDetail.locator('pre')).toContainText('"usuarioDemoId": "camila-nunes"');
+  await expect(auditDetail.locator('pre')).toContainText('"perfil": "Analista de CRM"');
   expect(pageErrors).toEqual([]);
 });
 
@@ -229,8 +274,14 @@ test('cria e resolve chamado demonstrativo', async ({ page }) => {
   await expect(page.getByText('SLA pausado: Falha de sincronização E2E')).toBeVisible();
   await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await expect(ticket.getByLabel('SLA Pausado para Falha de sincronização E2E')).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'ticket.sla-paused'})).toBeVisible();
+  await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await ticket.getByRole('button',{name:'Retomar SLA Falha de sincronização E2E'}).click();
   await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'ticket.sla-resumed'})).toBeVisible();
+  await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Em atendimento');
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
   await expect(page.getByRole('cell',{name:'ticket.first-response'})).toBeVisible();
@@ -253,6 +304,11 @@ test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS 
   await page.getByRole('button',{name:/Registrar interação/}).click();
   await expect(page.getByText('Interação adicionada ao histórico')).toBeVisible();
   await page.getByRole('button',{name:/Plano de retenção/}).click();
+  await page.getByRole('button',{name:/\+ Pedido/}).click();
+  await page.getByLabel('Número demonstrativo').fill('TP-AUDIT-01');
+  await page.getByLabel('Valor do pedido (R$)').fill('275');
+  await page.getByLabel('Data do pedido').fill('2026-12-06');
+  await page.getByRole('button',{name:'Registrar',exact:true}).click();
   await page.getByRole('button',{name:/\+ Contrato/}).click();
   await page.getByLabel('Nome do contrato').fill('Contrato E2E');
   await page.getByLabel('Valor contratado (R$)').fill('3400');
@@ -270,12 +326,15 @@ test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS 
   await page.getByRole('button',{name:'Abrir Customer 360'}).first().click();
   await expect(page.getByLabel('Status do onboarding')).toHaveValue('Concluído');
   await expect(page.getByText('Contrato E2E')).toBeVisible();
+  await expect(page.getByText('TP-AUDIT-01')).toBeVisible();
   await expect(page.getByText('Experiência excelente')).toBeVisible();
   await expect(page.getByText(/Plano de retenção —/)).toBeVisible();
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
   await expect(page.getByRole('cell',{name:'customer.onboarding-updated'})).toBeVisible();
   await expect(page.getByRole('cell',{name:'customer.interaction-recorded'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'customer.retention-plan-created'})).toBeVisible();
   await expect(page.getByRole('cell',{name:'contract.created'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'order.created'})).toBeVisible();
   await expect(page.getByRole('cell',{name:'customer.survey-recorded'})).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
@@ -375,8 +434,13 @@ test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao reca
   await page.getByRole('button',{name:'Atividades',exact:true}).click();
   await expect(page.getByText('Primeiro contato: Lead Automação E2E')).toBeVisible();
   await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
-  await expect(page.getByText('Lead prioritário: Lead Automação E2E')).toBeVisible();
+  const priorityNotification=page.getByText('Lead prioritário: Lead Automação E2E');
+  await expect(priorityNotification).toBeVisible();
   await expect(page.getByText('notificações não lidas')).toBeVisible();
+  await priorityNotification.locator('xpath=ancestor::article').getByRole('button',{name:'Marcar lida'}).click();
+  await expect(priorityNotification.locator('xpath=ancestor::article')).toContainText('Lida');
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'notification.read'})).toBeVisible();
   await page.reload();
   await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
   await expect(page.getByText('Lead prioritário: Lead Automação E2E')).toHaveCount(1);
@@ -385,6 +449,12 @@ test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao reca
   await expect(page.getByRole('cell',{name:'automation.executed'}).first()).toBeVisible();
   await page.getByRole('button',{name:'Automações',exact:true}).click();
   await expect(page.getByText('Primeiro contato',{exact:true}).first()).toBeVisible();
+  const firstContactRule=page.locator('.automation-rule').filter({hasText:'Primeiro contato'}).first();
+  await firstContactRule.getByRole('button',{name:'Editar'}).click();
+  await page.getByRole('textbox',{name:'Nome',exact:true}).fill('Primeiro contato auditado');
+  await page.getByRole('button',{name:'Salvar regra'}).click();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'automation.rule-updated'})).toBeVisible();
   expect(errors).toEqual([]);
 });
 

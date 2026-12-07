@@ -64,6 +64,19 @@ describe('opportunities', () => {
 });
 
 describe('auditoria transversal transacional',()=>{
+ it.each([
+  ['Mariana Costa','Administrador','mariana-costa'],
+  ['Rafael Lima','Gestor comercial','rafael-lima'],
+  ['Camila Nunes','Analista de CRM','camila-nunes'],
+  ['Ana Ribeiro','Consultor comercial','ana-ribeiro'],
+  ['Julia Martins','Analista de Customer Success','julia-martins'],
+  ['Pedro Alves','Analista de atendimento','pedro-alves'],
+ ] as const)('identifica usuário e perfil demonstrativo: %s',async(actor,profile,actorId)=>{
+  await crmDb.delete();await crmDb.open();
+  await crmDb.auditLogs.add({id:`actor-${actorId}`,entity:'lead',recordId:'actor-check',action:'lead.updated',occurredAt:'2026-12-06T12:00:00.000Z',actor,origin:'manual',result:'success',correlationId:`correlation-${actorId}`,changedFields:['owner'],before:{owner:'Antes'},after:{owner:'Depois'}});
+  expect(await crmDb.auditLogs.get(`actor-${actorId}`)).toMatchObject({actor,profile,actorId,result:'success',origin:'manual',before:{owner:'Antes'},after:{owner:'Depois'}});
+  await crmDb.delete();
+ });
  it('grava criação e edição de lead com ator, campos e snapshots corretos',async()=>{
   await crmDb.delete();await crmDb.open();
   const empty={leads:[],contacts:[],companies:[]};
@@ -92,14 +105,33 @@ describe('backup local versionado',()=>{
   it('exports and transactionally restores the CRM stores',async()=>{
     await crmDb.delete(); await crmDb.open();
     await initializeCoreDatabase();
+    await crmDb.auditLogs.add({id:'backup-history',entity:'lead',recordId:'l-1',action:'lead.created',occurredAt:'2026-12-01T12:00:00.000Z',actor:'Camila Nunes',origin:'manual',result:'success',correlationId:'backup-history-correlation',changedFields:['name'],after:{name:'Histórico'}});
     const backup=await exportCrmBackup();
     const original=(backup.tables.leads as Array<{id:string}>).length;
     await crmDb.leads.add({id:'backup-extra',name:'Temporário',company:'Empresa',email:'temp@example.test',source:'Teste',stage:'Novo',owner:'QA'});
-    await restoreCrmBackup(backup);
+    await restoreCrmBackup(backup,'Mariana Costa');
     expect(await crmDb.leads.count()).toBe(original);
     expect(await crmDb.leads.get('backup-extra')).toBeUndefined();
     expect(await crmDb.auditLogs.where('action').equals('backup.restored').count()).toBe(1);
+    expect(await crmDb.auditLogs.where('action').equals('backup.restored').first()).toMatchObject({actor:'Mariana Costa',profile:'Administrador'});
+    expect(await crmDb.auditLogs.get('backup-history')).toMatchObject({actor:'Camila Nunes',profile:'Analista de CRM'});
+    crmDb.close();await crmDb.open();
+    expect(await crmDb.auditLogs.where('action').equals('backup.restored').count()).toBe(1);
+    expect(await crmDb.auditLogs.get('backup-history')).toBeDefined();
     await crmDb.delete();
+  });
+  it.each(['domainEvents','auditLogs'] as const)('restauração faz rollback integral se falhar ao gravar %s',async(failingStore)=>{
+    await crmDb.delete();await crmDb.open();
+    await crmDb.leads.add({id:'preserved-lead',name:'Antes',company:'Local',email:'before@example.test',source:'Manual',stage:'Novo',owner:'QA'});
+    await crmDb.auditLogs.add({id:'preserved-audit',entity:'lead',recordId:'preserved-lead',action:'before',occurredAt:'2026-01-01T00:00:00Z',actor:'Analista de CRM',origin:'manual',result:'success',correlationId:'before-correlation',changedFields:[],after:{name:'Antes'}});
+    const backup=await exportCrmBackup();
+    await crmDb.leads.update('preserved-lead',{name:'Mutação após backup'});
+    const spy=vi.spyOn(crmDb[failingStore],'add').mockRejectedValueOnce(new Error(`${failingStore} unavailable`));
+    await expect(restoreCrmBackup(backup,'Camila Nunes')).rejects.toThrow(`${failingStore} unavailable`);
+    expect((await crmDb.leads.get('preserved-lead'))?.name).toBe('Mutação após backup');
+    expect(await crmDb.auditLogs.get('preserved-audit')).toBeDefined();
+    expect(await crmDb.domainEvents.where('recordId').equals('crm-database').count()).toBe(0);
+    spy.mockRestore();await crmDb.delete();
   });
   it('rejects incompatible or relationally invalid backups before changing data',async()=>{
     await crmDb.delete(); await crmDb.open(); await initializeCoreDatabase();
@@ -117,16 +149,40 @@ describe('backup local versionado',()=>{
     const entries=new Map<string,string>();
     Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>entries.set(key,value),removeItem:(key:string)=>entries.delete(key),clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage});
     entries.set('tpcrm-theme','dark'); entries.set('tpcrm-language','en');
-    await restoreOriginalDemoDatabase();
+    await restoreOriginalDemoDatabase('Camila Nunes');
     expect(await crmDb.leads.get('visitor-record')).toBeUndefined();
     expect((await crmDb.leads.toArray()).map(lead=>lead.id).sort()).toEqual(['l-1','l-2','l-3']);
     expect(await crmDb.opportunities.count()).toBe(4);
     expect(await crmDb.orders.count()).toBe(4);
     expect(entries.get('tpcrm-theme')).toBe('light');
     expect(entries.get('tpcrm-language')).toBe('pt-BR');
-    expect(await crmDb.auditLogs.where('action').equals('demo.reset').count()).toBe(1);
+    expect(await crmDb.auditLogs.where('action').equals('demo.reset').first()).toMatchObject({actor:'Camila Nunes',profile:'Analista de CRM',origin:'manual',result:'success'});
     delete (globalThis as {localStorage?:Storage}).localStorage;
     await crmDb.delete();
+  });
+  it('reverte reset, auditoria e preferências se a transação falhar',async()=>{
+    await crmDb.delete();await crmDb.open();
+    await crmDb.leads.add({id:'reset-preserved',name:'Não perder',company:'Local',email:'keep@example.test',source:'Manual',stage:'Novo',owner:'QA'});
+    const entries=new Map<string,string>([['tpcrm-theme','dark'],['tpcrm-language','es'],['tpcrm-core-v1','legacy-core'],['tpcrm-deals-v2','legacy-deals'],['outside-project','preserve']]);
+    const storage={getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>{entries.set(key,value)},removeItem:(key:string)=>{entries.delete(key)},clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage;
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
+    const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('reset audit unavailable'));
+    await expect(restoreOriginalDemoDatabase('Camila Nunes')).rejects.toThrow('reset audit unavailable');
+    expect(await crmDb.leads.get('reset-preserved')).toBeDefined();
+    expect(await crmDb.domainEvents.where('type').equals('demo.reset').count()).toBe(0);
+    expect(entries).toEqual(new Map([['tpcrm-theme','dark'],['tpcrm-language','es'],['tpcrm-core-v1','legacy-core'],['tpcrm-deals-v2','legacy-deals'],['outside-project','preserve']]));
+    spy.mockRestore();delete (globalThis as {localStorage?:Storage}).localStorage;await crmDb.delete();
+  });
+  it('mantém os dados e recompõe preferências se o armazenamento local falhar antes do reset',async()=>{
+    await crmDb.delete();await crmDb.open();
+    await crmDb.leads.add({id:'storage-preserved',name:'Persistir',company:'Local',email:'storage@example.test',source:'Manual',stage:'Novo',owner:'QA'});
+    const entries=new Map<string,string>([['tpcrm-theme','dark'],['tpcrm-language','es']]);let failLanguageWrite=true;
+    const storage={getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>{if(key==='tpcrm-language'&&value==='pt-BR'&&failLanguageWrite){failLanguageWrite=false;throw new Error('local storage unavailable')}entries.set(key,value)},removeItem:(key:string)=>{entries.delete(key)},clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage;
+    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
+    await expect(restoreOriginalDemoDatabase('Mariana Costa')).rejects.toThrow('local storage unavailable');
+    expect(await crmDb.leads.get('storage-preserved')).toBeDefined();
+    expect(entries).toEqual(new Map([['tpcrm-theme','dark'],['tpcrm-language','es']]));
+    delete (globalThis as {localStorage?:Storage}).localStorage;await crmDb.delete();
   });
 });
 
@@ -263,6 +319,21 @@ describe('domain events, audit, and workflow engine',()=>{
   expect(simulateRule(disabled,event).matches).toBe(false);
   await crmDb.delete();
  });
+ it('reverte ações de uma automação em falha e registra somente execução de falha',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const rule:AutomationRule={id:'workflow-rollback',name:'Rollback',description:'',trigger:'test.failure',logic:'AND',conditions:[],actions:[{type:'CreateActivity',title:'Tarefa {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
+  await crmDb.automationRules.add(rule);
+  const event=await recordDomainEvent({type:'test.failure',entity:'lead',recordId:'workflow-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'workflow-lead',name:'Workflow',owner:'Mariana Costa'}});
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('automation audit unavailable'));
+  const runs=await executeAutomationsForEvent(event);
+  expect(runs).toHaveLength(1);expect(runs[0]).toMatchObject({status:'failure',actionsApplied:0});
+  expect(await crmDb.activities.count()).toBe(0);
+  expect(await crmDb.automationRuns.where('[ruleId+eventId]').equals([rule.id,event.id]).toArray()).toMatchObject([expect.objectContaining({status:'failure',actionsApplied:0})]);
+  expect(await crmDb.domainEvents.where('type').equals('automation.executed').count()).toBe(0);
+  expect(await crmDb.domainEvents.where('type').equals('automation.failed').count()).toBe(1);
+  expect(await crmDb.auditLogs.where('action').equals('automation.failed').count()).toBe(1);
+  spy.mockRestore();await crmDb.delete();
+ });
  it('evaluates overdue activities, SLA breaches and renewals once across reload-like runs',async()=>{
   await crmDb.delete();await crmDb.open();
   const today=new Date().toISOString().slice(0,10),renewal=new Date(Date.now()+10*86_400_000).toISOString().slice(0,10);
@@ -303,6 +374,22 @@ describe('data quality, controlled merge, and CSV import',()=>{
   await crmDb.contacts.add({id:'contact-move',name:'Ana',email:'ana@example.test',companyId:'c-dup',role:'',owner:'QA'});await crmDb.orders.add({id:'order-move',companyId:'c-dup',number:'1',totalCents:100,orderDate:'2026-01-01',status:'Concluído'});await crmDb.activities.add({id:'activity-move',title:'Call',kind:'Ligação',dueAt:'2026-01-01',related:'Atlas',companyId:'c-dup',owner:'QA',status:'Pendente'});
   await mergeDuplicateRecords('companies','c-main','c-dup',{name:'Atlas Central',segment:'Tech',owner:'QA'});
   expect(await crmDb.companies.get('c-dup')).toBeUndefined();expect((await crmDb.contacts.get('contact-move'))?.companyId).toBe('c-main');expect((await crmDb.orders.get('order-move'))?.companyId).toBe('c-main');expect((await crmDb.activities.get('activity-move'))?.companyId).toBe('c-main');expect((await crmDb.auditLogs.toArray())[0].action).toBe('records.merged');await crmDb.delete();
+ });
+ it('reverte mesclagem e vínculos se a gravação da auditoria falhar',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.companies.bulkAdd([{id:'merge-main',name:'Norte',segment:'Tech',owner:'QA'},{id:'merge-secondary',name:'Norte',segment:'Serviços',owner:'Equipe'}]);
+  await crmDb.contacts.add({id:'merge-contact',name:'Ana',email:'ana@north.example',companyId:'merge-secondary',role:'',owner:'QA'});
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('merge audit unavailable'));
+  await expect(mergeDuplicateRecords('companies','merge-main','merge-secondary',{name:'Norte Principal',segment:'Tech',owner:'QA'},'Camila Nunes')).rejects.toThrow('merge audit unavailable');
+  expect((await crmDb.companies.get('merge-main'))?.name).toBe('Norte');expect(await crmDb.companies.get('merge-secondary')).toBeDefined();expect((await crmDb.contacts.get('merge-contact'))?.companyId).toBe('merge-secondary');expect(await crmDb.domainEvents.where('type').equals('records.merged').count()).toBe(0);
+  spy.mockRestore();await crmDb.delete();
+ });
+ it('reverte importação e evento se a auditoria não puder ser gravada',async()=>{
+  await crmDb.delete();await crmDb.open();const parsed=parseCsv('Nome,Empresa,E-mail,Origem,Responsável\nImportado,Acme,importado@example.test,Site,QA');
+  const preview=previewCsvImport('Leads',parsed,{name:'Nome',company:'Empresa',email:'E-mail',source:'Origem',owner:'Responsável'},{leads:[],contacts:[],companies:[]});
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('import audit unavailable'));
+  await expect(importCsvPreview('Leads',preview,{leads:[],contacts:[],companies:[]},'Camila Nunes')).rejects.toThrow('import audit unavailable');
+  expect(await crmDb.leads.count()).toBe(0);expect(await crmDb.domainEvents.count()).toBe(0);expect(await crmDb.auditLogs.count()).toBe(0);
+  spy.mockRestore();await crmDb.delete();
  });
  it('upgrades representative v4 and v5 IndexedDB files without deleting records',async()=>{
   const v4={leads:'&id, name, company, email, stage, owner, archived, campaignId, segment, interest',companies:'&id, name, segment, owner, archived',contacts:'&id, name, email, companyId, owner, archived',opportunities:'&id, company, stage, owner, createdAt, sourceLeadId',activities:'&id, title, kind, dueAt, companyId, leadId, related, owner, status',tickets:'&id, title, customer, companyId, contactId, priority, status, assignee, createdAt',customerProfiles:'&companyId, onboardingStatus, lastInteractionAt',contracts:'&id, companyId, renewalDate, status',orders:'&id, companyId, orderDate, status',surveys:'&id, companyId, contactId, kind, createdAt',campaigns:'&id, name, channel, status, startDate, endDate, owner, archived',metadata:'&key'};

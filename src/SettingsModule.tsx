@@ -3,8 +3,8 @@ import { Download, Upload, Palette, Database, ShieldCheck } from 'lucide-react';
 import { exportCrmBackup, parseCrmBackupFile, restoreCrmBackup, restoreOriginalDemoDatabase } from './backup';
 import type { DemoRole } from './Login';
 
-type Props = { profile: DemoRole; theme: string; language: string; onTheme: (value: string) => void; onLanguage: (value: string) => void; onNotify: (message: string) => void };
-export default function SettingsModule({ profile, theme, language, onTheme, onLanguage, onNotify }: Props) {
+type Props = { profile: DemoRole; actor: string; theme: string; language: string; onTheme: (value: string) => void; onLanguage: (value: string) => void; onNotify: (message: string) => void };
+export default function SettingsModule({ profile, actor, theme, language, onTheme, onLanguage, onNotify }: Props) {
   const [backup, setBackup] = useState<Awaited<ReturnType<typeof parseCrmBackupFile>> | null>(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -27,14 +27,14 @@ export default function SettingsModule({ profile, theme, language, onTheme, onLa
   const confirmRestore = async () => {
     if (!backup || !window.confirm('Restaurar este backup substituirá todos os dados locais do TP CRM neste navegador. Deseja continuar?')) return;
     setBusy(true); setError('');
-    try { await restoreCrmBackup(backup, profile); setBackup(null); setFileName(''); onNotify('Backup restaurado com sucesso.'); window.setTimeout(()=>window.location.reload(),600); }
+    try { await restoreCrmBackup(backup, actor); setBackup(null); setFileName(''); onNotify('Backup restaurado com sucesso.'); window.setTimeout(()=>window.location.reload(),600); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao restaurar. A transação foi revertida.'); }
     finally { setBusy(false); }
   };
   const resetDemo = async () => {
     if (!window.confirm('A demonstração original substituirá leads, contatos, empresas, oportunidades, atividades, chamados, carteira, contratos, pedidos, pesquisas, campanhas, segmentos, eventos, auditoria, regras e notificações deste TP CRM, além de redefinir tema/idioma. Esta ação não pode ser desfeita sem um backup. Continuar?')) return;
     setBusy(true); setError('');
-    try { await restoreOriginalDemoDatabase(); onNotify('Demonstração original restaurada.'); window.setTimeout(()=>window.location.reload(),600); }
+    try { await restoreOriginalDemoDatabase(actor); onNotify('Demonstração original restaurada.'); window.setTimeout(()=>window.location.reload(),600); }
     catch (cause) { setError(cause instanceof Error ? `A demonstração não foi restaurada: ${cause.message}` : 'Falha ao restaurar a demonstração.'); }
     finally { setBusy(false); }
   };

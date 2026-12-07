@@ -47,3 +47,12 @@
 - E2E Chromium: conversão de lead depois de criação, persistência após reload e consulta de detalhe mostrando valores antes/depois e usuário ativo; os fluxos preexistentes cobrem alteração de oportunidade, atividade/ticket/SLA, Customer 360, campanha, segmentos, importação, mesclagem, automação e leitura de auditoria.
 - Preview do build de produção em `127.0.0.1:4175`: criou lead, abriu registro `lead.created`, conferiu snapshot do email, recarregou e encontrou o registro persistido; zero `pageerror`. Screenshot: `docs/evidence/production-build/audit-trail-interaction.png`.
 - Limite: nem cada mutação e cada perfil possui caso E2E/falha isolado; os caminhos cobertos e exceções estão enumerados em `docs/AUDIT_COVERAGE_MATRIX.md`. Firefox está bloqueado antes da inicialização da aplicação no ambiente atual.
+
+## Sprint 01.1 — validação transversal da auditoria
+
+- Vitest: 44 casos aprovados nesta rodada; inclui mapeamento dos seis usuários→perfis, snapshots, rollback de persistCoreMutation, falha em evento/auditoria durante restore, reset, merge, CSV e automação, e compensação de preferências do reset em falha.
+- Playwright Chromium: 20/20 aprovados. Fluxos abrangem seis menus/permissões de navegação, restauração/reset (incluindo cancelamento e auditoria), comercial com snapshots/ator, oportunidade ganha, atendimento com pausa/retomada/primeira resposta/resolução, Customer Success com pedido/contrato/interação/satisfação, campanhas, segmentação, automação/configuração/histórico/notificação, CSV e merge.
+- Suíte Playwright completa: 22 aprovados; Firefox falhou no launch antes de abrir a página com `Could not find profile folder`; WebKit desktop e Chromium mobile emulado passaram smoke. Não declarar Firefox validado.
+- O teste de permissão demonstra ocultação de módulos e acesso de auditoria por perfil na UI. Ele não prova uma barreira de autorização de serviço nem segurança real; RB-07 permanece.
+- Build de produção preview: Chromium criou lead, filtrou auditoria por perfil, comparou snapshot/ator e confirmou persistência após reload; 0 `pageerror`. Build atual 493,49 kB min / 142,67 kB gzip; gráfico lazy 409,71 / 116,99 kB. `npm audit` 0 findings; `git diff --check` passou no fechamento.
+- A matriz de cobertura contém 26 grupos: 23 que exigem auditoria e 3 exceções (preferências/sessão, seed e migração). Mesmo quando há teste no grupo, verbos/variantes pendentes ficam listados na coluna de status.

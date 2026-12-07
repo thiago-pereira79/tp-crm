@@ -59,3 +59,9 @@ Not a stable release and not yet apt for final audit. Mandatory features remain 
 - A-01 e RB-06 foram validados funcionalmente na Sprint 01.4; RB-07 segue validado funcionalmente. RB-01 permanece bloqueado no Firefox. As demais fases permanecem fora desta sprint.
 - Evidência de produção local: preview compilado em `http://127.0.0.1:4177/`; Chromium criou uma atividade como Analista de atendimento, leu no IndexedDB a auditoria correspondente (`actor=Pedro Alves`, `profile=Analista de atendimento`, `origin=manual`, `result=success`), confirmou reset desabilitado para esse perfil e nenhum `pageerror`.
 - Resultado de regressão atualizado: 62 Vitest; Chromium isolado 20/20; Playwright completo 22 passes + Firefox launch bloqueado; typecheck/lint/build/audit/diff-check aprovados. Fases 4/5 e Release Candidate global não encerrados.
+
+## Atividade UX/UI — tipografia e semântica (7 dez 2026)
+
+- Validado: tokens de tipografia, H1/H2/H3 base, controles/tabelas e `scope=col`; Chromium E2E 21/21 e screenshot de Dashboard inspecionado.
+- Parcial: HTML semântico de listas não convertido em todos os módulos; validação DOM computada limitada ao Dashboard; contraste WCAG, ampliação 200%, leitor de tela e trilha completa de rotas pendentes.
+- Overflow de documento no dashboard a 320–390px permanece pendente para etapa responsiva; 412px ou mais não exibiu overflow do documento nas larguras medidas.

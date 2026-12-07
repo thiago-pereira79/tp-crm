@@ -166,3 +166,10 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - Cobertura ampliada para merge lead/contact, falhas individuais de cada tipo de ação e sinal SLA temporal com relógio controlado.
 - Vitest 90/90; typecheck e lint aprovados; Chromium 21/21; suíte completa 23 aprovados + Firefox bloqueado; build e audit aprovados. Preview de produção validado em Chromium: login, criação de chamado e evento de auditoria; 0 erros de página. Tentativa separada pós-reload não localizou a linha e não foi usada como evidência.
 - RB-06: funcionalmente concluído; regressão final aprovada nos ambientes disponíveis, com ressalva Firefox. RB-07 resolvido funcionalmente. RB-01 continua bloqueado por inicialização Firefox fora do app.
+
+## Auditoria UX/UI — tipografia e semântica (7 de dezembro de 2026)
+
+- Adicionados tokens tipográficos sem trocar DM Sans/Manrope, reforçada escala de texto-base, títulos, menu, botões, tabelas e campos.
+- Cabeçalhos de tabelas TSX agora usam `scope="col"`. Headings seguem h1 do App Shell/Login, com seções h2/h3.
+- Chromium E2E 21/21, Vitest 90/90, typecheck, lint e build aprovados. Evidência visual pós-ajuste em `docs/evidence/typography/dashboard-after.png`.
+- Escopo validado: DOM renderizado do Dashboard, 16 larguras de 320 a 3440px a 900px de altura. Overflow persiste em 320–390px; será tratado na revisão de responsividade. Não houve validação integral de contraste/WCAG, zoom 200%, leitor de tela nem de todas as rotas em todos os viewports.

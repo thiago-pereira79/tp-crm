@@ -114,3 +114,9 @@ Baseline confirmado em `5cb4247`; commit desta sessão: `fix: consolidate CRM in
 - Requisitos cobertos: arquivamento de contato/empresa; estados de atividade; status de contrato; edição/arquivo de campanha; edição/exclusão de segmento e vínculos de audiência; merge de leads/contatos; falhas nas cinco ações de automação existentes; marcação coletiva de notificações; transições SLA operacionais e temporais.
 - Evidência: testes de integração em `src/__tests__/domain.test.ts` (90/90 Vitest), com snapshots, ator/perfil, referências, transação, persistência e falha injetada quando aplicável. Os fluxos E2E existentes mantêm a verificação real de atendimento/SLA e demais módulos; a regressão final foi: Vitest 90/90; Chromium 21/21; Playwright completo 23 aprovados + 1 Firefox bloqueado antes do app.
 - RB-06: resolvido funcionalmente. RB-07 permanece resolvido funcionalmente. RB-01 permanece bloqueado pelo ambiente Firefox. Isso não encerra as demais fases nem critérios de release.
+
+## Auditoria UX/UI — tipografia e semântica (7 dez 2026)
+
+- Escala e tokens estão em `src/style.css`; cabeçalhos de tabela com `scope="col"` nos TSX. Inventário detalhado e limitações em `docs/DESIGN_SYSTEM.md`.
+- Dashboard pós-ajuste inspecionado visualmente em `docs/evidence/typography/dashboard-after.png`; DOM computado em Chromium: root 14px, H1 28px, H2/card 20/18px, menu/botão/célula 14px. 21 E2E Chromium passaram.
+- Dashboard testado nas 16 larguras definidas, altura 900px; houve overflow residual até 390px. Isso é pendência responsiva, não critério de semântica tipográfica já corrigido. Demais rotas, contraste e zoom 200% não auditados nesta execução.

@@ -32,3 +32,5 @@ Não existe autenticação ou autorização real; perfis e permissões são demo
 ## Backup e preferências de interface
 
 `backup.ts` serializa todas as stores conhecidas pelo schema Dexie corrente em JSON com `app`, versão própria e timestamp. O parser impõe tamanho máximo, verifica versão, presença de stores, registros, chaves primárias únicas e referências conhecidas; a restauração substitui somente tabelas da instância `tp-crm-local` numa transação multi-store. A camada não executa upgrade de versões de backup antigas: formato incompatível é rejeitado sem alteração. Idioma e tema ficam em localStorage namespaced, fora do backup; `html.lang` acompanha a preferência. A camada de idioma ainda não provê catálogo completo de traduções. Tema escuro aplica tokens no shell/settings e não foi validado em todas as telas.
+
+`demoGuides.ts` descreve seis jornadas locais em passos sem mutação automática. `DemoGuideModule.tsx` apresenta contexto do projeto e percursos; o estado do app mantém a jornada ativa enquanto a navegação passa por módulos existentes. A demonstração é explicativa e não simula operação em servidor.

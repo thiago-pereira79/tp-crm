@@ -35,6 +35,8 @@ A área Configurações permite persistir o tema claro/escuro/sistema, a prefer�
 
 Para inspecionar status de release, cobertura por requisito e limitações, consulte [Release Checklist](docs/RELEASE_CHECKLIST.md), [Release Blockers](docs/RELEASE_BLOCKERS.md), [QA Report](docs/QA_REPORT.md) e [Release Notes](docs/RELEASE_NOTES_1.0.md). O produto não está apto a publicação.
 
+O menu lateral inclui Demonstração guiada com seis jornadas curtas que navegam pelos módulos reais e uma seção Sobre o projeto. A jornada não executa alterações automaticamente e pode ser encerrada a qualquer momento.
+
 ## Escopo e estado
 
 Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). Na Fase 4.3, públicos de campanha, SLA comercial opcional, auditoria transacional para operações selecionadas, busca direta e drill-down de vendas foram ampliados e testados. BI completo, auditoria transversal integral, Firefox, acessibilidade, responsividade sistemática e requisitos da Fase 5 ainda estão pendentes; veja os relatórios para evidências e limites. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.

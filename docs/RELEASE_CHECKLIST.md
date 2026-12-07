@@ -19,7 +19,7 @@ Statuses: **Validado**, **Implementado, aguardando validação**, **Parcial**, *
 | B-04 | Restore original demo | No explicit reset-to-seed flow | Missing | `src/SettingsModule.tsx` | Explicitly reset only CRM-owned stores to original demo seed | None | Pendente |
 | C-01 | Full pt-BR/en/es localization | Persisted selector and `html[lang]` only | UI strings/resources are not fully translated; no missing-key checker | `src/App.tsx`, `src/SettingsModule.tsx` | All UI resources localized/formatted and automated parity check passes | E2E only checks persistence and lang attr | Parcial |
 | C-02 | Light/dark/system theme | Persisted mode and semantic overrides for shell/settings; system change listener | Many module surfaces still hard-coded light colors; no full contrast matrix | `src/App.tsx`, `src/style.css` | All modules and charts legible in all modes | Playwright verifies selection/persistence only | Parcial |
-| D-01 | Recruiter guided demo and About | Existing demo login and six simulated profiles | Guided journeys, navigation steps, About, reset/restart absent | `src/Login.tsx`, `src/App.tsx` | Six non-destructive navigable journeys with exit/restart | Role E2E only | Pendente |
+| D-01 | Recruiter guided demo and About | Six journeys navigate to real modules and support next/back/exit/restart; About explains purpose, architecture, skills and limitations | Not every profile/journey permission pairing is audited; no guided mutating actions; visual/accessibility review pending | `src/demoGuides.ts`, `src/DemoGuideModule.tsx`, `src/App.tsx` | All six journeys navigate accurately without destructive effects, remain dismissible and work per demo profile | Chromium E2E sales journey; production build interaction at `/projects/tp-crm/`; inspected `docs/evidence/production-build/guided-journeys.png` | Parcial |
 | E-01 | Visual audit and all routes | Existing design system/responsive rules | No complete route/state inventory or screenshots manually inspected | `src/style.css`, modules | Audited route and state matrix | No release visual evidence | Pendente |
 | E-02 | Responsive viewport matrix | Existing breakpoints; main width and 320px minimum corrected | Only Settings checked at 320, 375, 768, 1366 × 900; remaining requested widths/heights and all modules not tested | `src/style.css`, E2E | No page overflow, recorded screenshots manually reviewed | Chromium Settings: 320/375/768/1366 × 900 had document/body width equal to viewport; 320 screenshot visually inspected | Parcial |
 | E-03 | WCAG 2.2 AA | Some semantic labels/focus styles | Automated axe and manual keyboard/reader/contrast audit not performed | UI modules | Findings documented and remediated; no blanket claim | None | Pendente |
@@ -36,10 +36,10 @@ Statuses: **Validado**, **Implementado, aguardando validação**, **Parcial**, *
 - `npm ci`: passed, 183 packages added, 184 audited, zero vulnerabilities; npm reports optional `fsevents@2.3.3` install script not approved. No approval was granted.
 - Typecheck, lint and Vitest: passed; Vitest now 28 tests including backup restore and invalid-reference rejection.
 - Playwright current run: see `docs/QA_REPORT.md`; Firefox error is external to the app launch path until further investigation.
-- `npm run build`: passed, 2,201 modules; main 478.52 kB min / 138.45 kB gzip, lazy chart 409.71 kB / 116.99 kB gzip.
+- `npm run build`: passed, 2,203 modules; main 485.87 kB min / 140.71 kB gzip, lazy chart 409.71 kB / 116.99 kB gzip.
 - Production static subpath interaction was run at `/projects/tp-crm/`: login, settings-only route, theme, JSON export/restore, reload and global search; HTTP 200 and zero page/request errors. Screenshot was manually inspected.
 - Settings responsive check passed at 320, 375, 768 and 1366 px width, all height 900. This is not the required full matrix or full route coverage.
-- Lighthouse, automated/manual accessibility, full responsive matrix and preview navigation of all routes remain pending. Local checkpoint commit: `4b94f69` (`feat: add local CRM settings and backup recovery`).
+- Lighthouse, automated/manual accessibility, full responsive matrix and preview navigation of all routes remain pending. Local checkpoint commit: `da4e153` (`feat: add local CRM settings and backup recovery`).
 
 ## Release decision
 

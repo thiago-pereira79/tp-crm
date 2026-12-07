@@ -60,6 +60,7 @@ O baseline desta sessão foi `f64912d` (árvore limpa, branch `main`, sem remoto
 - Preferências de tema claro/escuro/sistema e idioma pt-BR/en/es persistem no localStorage; o tema aplica tokens na estrutura principal e na área de configurações. O seletor de idioma apenas persiste e define `html.lang`; a tradução integral está pendente. O tema escuro ainda não cobre todas as superfícies dos módulos.
 - Backup JSON schema v1 exporta todas as stores Dexie v6 atuais; importação valida JSON, tamanho, versão, tabelas, chaves únicas e referências conhecidas antes de apresentar prévia. A restauração exige confirmação e substitui as stores do TP CRM em transação Dexie; em sucesso a aplicação recarrega os dados persistidos.
 - Dados de sessão e credenciais não são exportados. Preferências visuais/idioma permanecem locais e fora do backup.
+- A área Demonstração guiada agora apresenta seis jornadas por módulos reais, permite avançar, voltar, reiniciar e sair e inclui Sobre o projeto. Teste Chromium direcionado aprovou a jornada comercial; validação em todos os perfis e acessibilidade do overlay permanecem pendentes.
 
 ### Validação executada nesta sessão
 
@@ -67,8 +68,8 @@ O baseline desta sessão foi `f64912d` (árvore limpa, branch `main`, sem remoto
 - `npm run typecheck`: passou.
 - `npm run lint`: passou.
 - `npm run test`: passou, 28/28 (inclui roundtrip do backup e rejeição de relacionamento inválido sem mutação).
-- `npm run test:e2e`: 19 passaram, 1 falhou em Firefox antes da aplicação abrir. Chromium full suite e smoke WebKit e Chromium Pixel emulado passaram, inclusive exportação/importação de backup e persistência de tema/locale. Firefox 159 build 1572 falhou com `Could not find profile folder`; `TMPDIR=/tmp` e reinstalação forçada do browser Playwright não alteraram o erro.
-- Build de produção: passou com 2.201 módulos; bundle principal 478,52 kB min / 138,45 kB gzip; gráfico lazy 409,71 kB / 116,99 kB. `npm audit`: zero vulnerabilidades reportadas. `git diff --check`: passou.
+- `npm run test:e2e`: 20 passaram, 1 falhou em Firefox antes da aplicação abrir. Todos os testes Chromium, incluindo a jornada guiada, e smoke WebKit/Chromium Pixel emulado passaram. Firefox 159 build 1572 falhou com `Could not find profile folder`; `TMPDIR=/tmp` e reinstalação forçada do browser Playwright não alteraram o erro.
+- Build de produção: passou com 2.203 módulos; bundle principal 485,87 kB min / 140,71 kB gzip; gráfico lazy 409,71 kB / 116,99 kB. `npm audit`: zero vulnerabilidades reportadas. `git diff --check`: passou.
 - Preview compilado sob `/projects/tp-crm/`: login, Configurações sem vazamento do dashboard, tema escuro, backup export/import, reload e busca passaram; sem erros de página/requisição. Na tela Configurações, 320/375/768/1366 × 900 passaram sem overflow horizontal. Screenshots reais inspecionados em `docs/evidence/production-build/`.
 
 ### Estado real

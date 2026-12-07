@@ -55,6 +55,25 @@ test('preferências persistem e backup local pode ser validado e restaurado',asy
  await expect(page.locator('html')).toHaveAttribute('lang','en');
 });
 
+test('demonstração guiada percorre módulos reais e pode avançar, voltar, sair e reiniciar',async({page})=>{
+ await enterDemo(page,'Analista de CRM',true);
+ await page.getByRole('button',{name:'Demonstração guiada',exact:true}).click();
+ await expect(page.getByText('Um CRM B2B local-first para demonstrar fluxos integrados')).toBeVisible();
+ await expect(page.locator('.demo-journey')).toHaveCount(6);
+ await page.getByRole('button',{name:'Iniciar jornada'}).first().click();
+ const tour=page.getByRole('region',{name:/Jornada guiada: Gestão comercial/});
+ await expect(page.locator('.page-heading h1')).toContainText('Leads');
+ await expect(tour.getByText('etapa 1 de 3')).toBeVisible();
+ await tour.getByRole('button',{name:'Avançar'}).click();
+ await expect(page.locator('.page-heading h1')).toContainText('Pipeline');
+ await tour.getByRole('button',{name:'Voltar'}).click();
+ await expect(page.locator('.page-heading h1')).toContainText('Leads');
+ await tour.getByRole('button',{name:'Reiniciar'}).click();
+ await expect(tour.getByText('etapa 1 de 3')).toBeVisible();
+ await tour.getByRole('button',{name:'Sair da demonstração guiada'}).click();
+ await expect(page.getByRole('region',{name:/Jornada guiada/})).toHaveCount(0);
+});
+
 test('busca global navega por teclado, ignora acentos e respeita perfis',async({page})=>{
  await enterDemo(page,'Analista de CRM',true);
  await page.keyboard.press('Control+k');

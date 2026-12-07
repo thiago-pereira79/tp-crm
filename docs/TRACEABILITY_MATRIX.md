@@ -94,6 +94,14 @@ Status: **Implementado, aguardando validação comportamental exaustiva**. Sprin
 
 Baseline confirmado em `5cb4247`; commit desta sessão: `fix: consolidate CRM integrations and business-hour SLA`. Árvore limpa após o commit.
 
+## Sprint 01.3 — RB-06 (7 dez 2026)
+
+- Motivo de perda de oportunidade: **Implementado e validado** em `src/opportunityMutations.ts`, `src/PipelineModule.tsx` e `src/ReportsModule.tsx`. Vitest valida regras, snapshots, reabertura, autorização e rollback; Playwright valida interface, drill-down, auditoria e persistência no fluxo Chromium.
+- Variantes Core: **Validado no serviço** para arquivo/exclusão de lead, edição de contato e empresa; exclusão com referências bloqueia sem mutação parcial. Playwright Core de arquivo/edição dessas entidades ainda não é declarado.
+- Auditoria transversal Sprint 01: **Parcial**. A evidência nova resolve variantes selecionadas da matriz; as pendências nominais restantes estão em `docs/AUDIT_COVERAGE_MATRIX.md`. RB-06 permanece aberto e Sprint 01 não está encerrada.
+- RB-07: **Resolvido funcionalmente**, sem alteração na política central.
+- RB-01: **Bloqueado pelo ambiente**, Firefox encerra antes da aplicação (`Could not find profile folder`); não re-investigado nesta sprint.
+
 ## Sprint 01.2 — RB-07 e lacunas ainda abertas (7 dez 2026)
 
 - Autorização simulada por serviço: **Implementado e validado**. `src/authorization.ts`, `src/governance.ts`, `src/backup.ts`, `src/csvImport.ts`, `src/dataQuality.ts`, `src/slaSettings.ts`, os módulos de campanhas/segmentos/notificações/insights e `src/automationEngine.ts`. Vitest 61/61 cobre seis atores, negação padrão, negação de escrita sem efeitos colaterais e guardas de operações especiais. Limite cliente local descrito em `docs/SECURITY_LIMITATIONS.md`.

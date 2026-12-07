@@ -1,5 +1,19 @@
 # Changelog
 
+## Sprint 01.3 — 2026-12-07
+
+### Added
+- Required opportunity loss reasons, required description for “Outros”, persistent loss history across reopening, and loss reason reporting/drill-down.
+- Audited opportunity owner assignment from the Pipeline card.
+
+### Fixed
+- Prevent physical lead deletion while activities or opportunities reference it, avoiding orphan relationships.
+- Preserve non-form metadata when editing contacts and companies.
+
+### Validation
+- 72 Vitest passed; Chromium E2E 21 passed; full Playwright 23 passed with Firefox blocked before app launch (`Could not find profile folder`).
+- Sprint 01 audit coverage remains partial; see `docs/AUDIT_COVERAGE_MATRIX.md` and `docs/RELEASE_BLOCKERS.md`.
+
 ## Unreleased — TP CRM 1.0 release candidate work
 
 - Added functional settings navigation with persistent theme/locale preferences.

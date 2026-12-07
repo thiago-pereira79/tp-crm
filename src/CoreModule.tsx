@@ -48,9 +48,9 @@ export default function CoreModule({kind,onNotify,initialRecordId,actor}:{kind:K
       const row:Lead={...previous,id,name:form.name?.trim()??'',company:form.company?.trim()??'',email:form.email?.trim()??'',source:form.source?.trim()||'Entrada manual',stage:(form.stage as Lead['stage'])??previous?.stage??'Novo',owner:form.owner?.trim()??'',segment:form.segment?.trim()||undefined,companySize:(form.companySize as Lead['companySize'])||undefined,role:form.role?.trim()||undefined,interest:(form.interest as Lead['interest'])||undefined,campaignId:form.campaignId||undefined,createdAt:previous?.createdAt??new Date().toISOString().slice(0,10),lastInteractionAt:previous?.lastInteractionAt};
       next.leads=editing?data.leads.map(item=>item.id===id?row:item):[row,...data.leads];
     }else if(kind==='Empresas'){
-      const row:Company={id,name:form.name?.trim()??'',segment:form.segment?.trim()??'',owner:form.owner?.trim()??''};next.companies=editing?data.companies.map(item=>item.id===id?row:item):[row,...data.companies];
+      const row:Company={...(editing as Company|null),id,name:form.name?.trim()??'',segment:form.segment?.trim()??'',owner:form.owner?.trim()??''};next.companies=editing?data.companies.map(item=>item.id===id?row:item):[row,...data.companies];
     }else{
-      const row:Contact={id,name:form.name?.trim()??'',email:form.email?.trim()??'',companyId:form.companyId??'',role:form.role?.trim()??'',owner:form.owner?.trim()??''};next.contacts=editing?data.contacts.map(item=>item.id===id?row:item):[row,...data.contacts];
+      const row:Contact={...(editing as Contact|null),id,name:form.name?.trim()??'',email:form.email?.trim()??'',companyId:form.companyId??'',role:form.role?.trim()??'',owner:form.owner?.trim()??''};next.contacts=editing?data.contacts.map(item=>item.id===id?row:item):[row,...data.contacts];
     }
     persist(next);setCreating(false);setEditing(null);onNotify(editing?'Registro atualizado':'Registro criado');
   };

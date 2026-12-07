@@ -257,6 +257,43 @@ test('cria oportunidade, move no pipeline e atualiza receita do dashboard', asyn
   await expect(page.locator('.metric-card').filter({ hasText: 'Receita fechada' }).getByText('R$ 12.500')).toBeVisible();
 });
 
+test('exige motivo ao perder oportunidade e registra motivo no drill-down e auditoria',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:'Nova oportunidade'}).click();
+ await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Perda E2E');
+ await page.getByLabel('Responsável').fill('Rafael Lima');
+ await page.getByLabel('Valor estimado (R$)').fill('5000');
+ await page.getByRole('button',{name:'Criar oportunidade'}).click();
+ await page.getByRole('button',{name:'Pipeline',exact:true}).click();
+ await page.getByLabel('Responsável Perda E2E').selectOption('Camila Nunes');
+ await expect(page.locator('[data-deal-id]').filter({hasText:'Perda E2E'})).toContainText('Camila Nunes');
+ await page.getByLabel('Mover Perda E2E').selectOption('Perdida');
+ await expect(page.getByRole('heading',{name:'Registrar motivo da perda'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Confirmar perda'})).toBeDisabled();
+ await page.getByLabel('Motivo').selectOption('Outros');
+ await expect(page.getByLabel('Descrição complementar')).toBeVisible();
+ await page.getByLabel('Descrição complementar').fill('Sem integração necessária para o cliente.');
+ await page.getByRole('button',{name:'Confirmar perda'}).click();
+ await expect(page.getByText('Negócio movido para Perdida')).toBeVisible();
+ await page.getByRole('button',{name:'Relatórios',exact:true}).click();
+ await page.getByLabel('Domínio do relatório').selectOption('Vendas');
+ const lossRow=page.getByRole('row').filter({hasText:'Perdida — Outros'});
+ await expect(lossRow).toContainText('1');
+ await lossRow.getByRole('button',{name:'Detalhar Perdida — Outros'}).click();
+ await expect(page.getByText('Sem motivo armazenado')).toHaveCount(0);
+ await expect(page.getByText(/Perdida · Outros/)).toBeVisible();
+ await page.getByRole('button',{name:'Fechar',exact:true}).click();
+ await page.getByRole('button',{name:'Pipeline',exact:true}).click();
+ await page.getByLabel('Mover Perda E2E').selectOption('Negociação');
+ await expect(page.locator('[data-deal-id]').filter({hasText:'Perda E2E'})).toBeVisible();
+ await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+ const lossAudit=page.getByRole('row').filter({hasText:'opportunity.lost'}).first();
+ await expect(lossAudit).toContainText('Mariana Costa');
+ await lossAudit.getByRole('button',{name:'Detalhes'}).click();
+ await expect(page.locator('.governance-detail pre')).toContainText('Outros');
+ await expect(page.locator('.governance-detail pre')).toContainText('Sem integração necessária para o cliente.');
+});
+
 test('cria e resolve chamado demonstrativo', async ({ page }) => {
   await enterDemo(page);
   await page.getByRole('button', { name: 'Atendimento', exact: true }).click();

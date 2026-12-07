@@ -41,6 +41,15 @@ Statuses: **Validado**, **Implementado, aguardando validação**, **Parcial**, *
 - Settings responsive check passed at 320, 375, 768 and 1366 px width, all height 900. This is not the required full matrix or full route coverage.
 - Lighthouse, automated/manual accessibility, full responsive matrix and preview navigation of all routes remain pending. Local commits: `da4e153` (settings/backup), `c75b59e` (guided recruiter journeys), `e3fea5a` (confirmed demo reset).
 
+## Sprint 01.3 — delta
+
+- Baseline commit: `f5f13fa`; working tree was clean before the sprint. Centralized authorization in `src/authorization.ts` was preserved.
+- Added validated loss reason and `lossHistory` without schema migration; backup uses existing generic table serialization. Current losses require a valid reason; `Outros` requires details; old records remain labeled as missing legacy data.
+- `src/opportunityMutations.ts` centralizes opportunity stage change and owner assignment with authorization, before/after snapshots, event and audit in one IndexedDB transaction. Pipeline provides the loss reason dialog and owner selector. Reports include loss reason groups and drill-down.
+- Core service now protects referential integrity against physical deletion of a lead referenced by activity/opportunity; ordinary contact/company edits preserve non-form fields.
+- Evidence: 72/72 Vitest, 21/21 Chromium E2E, full Playwright 23 passed and Firefox pre-launch blocked. Typecheck/lint passed. See Sprint 01.3 in `docs/QA_REPORT.md`.
+- **A-01 remains Parcial / RB-06 aberto**: outstanding variants are enumerated in the Sprint 01.3 section of `docs/AUDIT_COVERAGE_MATRIX.md`; this sprint has not met the complete audit acceptance criterion.
+
 ## Release decision
 
 Not a stable release and not yet apt for final audit. Mandatory features remain partial or pending. Do not publish until blockers and required scope are closed or explicitly waived by the product owner.

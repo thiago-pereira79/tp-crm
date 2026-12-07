@@ -188,3 +188,16 @@ Testes de autorização adicionados em `src/__tests__/authorization.test.ts` ver
 - Build local preview em `http://127.0.0.1:4177/` foi aberto em Chromium headless. Como Analista de atendimento, o navegador criou atividade pela interface e verificou diretamente no object store `auditLogs` a entrada associada: ator `Pedro Alves`, perfil `Analista de atendimento`, origem manual e resultado success. Na tela Settings o controle de reset estava desabilitado para esse perfil. Erros `pageerror`: 0.
 - O script inicial de inspeção foi corrigido após erro de sintaxe na própria chamada Node; execução subsequente foi concluída com os resultados acima. O preview é local e temporário, não publicado.
 - Bundle desta compilação: principal 496,80 kB min / 143,74 kB gzip; chunk lazy de gráficos 409,71 kB / 116,99 kB.
+
+## Sprint 01.3 — validação executada (7 de dezembro de 2026)
+
+- Correção funcional: transição para Perdida agora exige motivo cadastrado; “Outros” exige descrição. `lossHistory` preserva cada ocorrência ao reabrir; relatórios agrupam oportunidades legadas sem motivo sem inferir um valor.
+- Atribuição de responsável no cartão de Pipeline usa o serviço central de mutação e grava `opportunity.assigned` com snapshots. Proposta/perda também usam `moveOpportunity`, com validação de motivo antes da transação.
+- `persistCoreMutation` recusa exclusão de lead associado a atividade ou oportunidade na transação; teste confirma que os registros referenciados e trilha permanecem inalterados. Edição de contato/empresa preserva campos que não pertencem ao formulário.
+- Testes novos: 10 Vitest (total atual: 72/72 em dois arquivos); Chromium E2E novo cobrindo atribuição, formulário de perda, requisito de descrição “Outros”, drill-down do relatório, reabertura e snapshot de auditoria.
+- Regressão: `npm ci` passou; typecheck e lint passaram; `npm run test` 72/72; `npx playwright test --project=chromium` 21/21; `npm run test:e2e` 23 passaram e Firefox bloqueou antes da aplicação (`Could not find profile folder`). WebKit desktop e Chromium mobile emulado passaram seus smoke tests na suíte.
+- `npm run build`: aprovado; 2.206 módulos; JS principal 501,75 kB min / 145,03 kB gzip; gráfico lazy 409,71 / 116,99 kB. O build emite aviso de chunk principal acima de 500 kB.
+- Preview do build em `http://127.0.0.1:4178/`: Chromium criou oportunidade, reatribuiu responsável, registrou perda com “Outros”, recarregou, confirmou persistência, consultou o drill-down de motivo e leu snapshots na auditoria; 0 `pageerror`.
+- `npm audit --audit-level=low`: 0 vulnerabilidades reportadas. `git diff --check`: aprovado. `npm ci` instalou 183 pacotes/184 auditados e manteve aviso de script opcional `fsevents@2.3.3` não aprovado.
+- Schema permanece v6, sem migração.
+- **RB-06 continua aberto**: ver variantes exatas ainda pendentes na matriz de cobertura. Sprint 01 não foi encerrada funcionalmente.

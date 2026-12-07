@@ -18,6 +18,7 @@ import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } 
 import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
 import { eligibleCampaignLeads } from '../campaignAudience';
 import { exportCrmBackup, restoreCrmBackup, validateCrmBackup, restoreOriginalDemoDatabase } from '../backup';
+import { assignOpportunityOwner, moveOpportunity } from '../opportunityMutations';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -61,6 +62,92 @@ describe('opportunities', () => {
     expect(result.contacts.filter(item=>item.email===existing.email)).toHaveLength(1);
     expect(result.leads.find(item=>item.id==='l-1')?.stage).toBe('Convertido');
   });
+});
+
+describe('opportunity loss reason and audit',()=>{
+ const deal={id:801,company:'Conta de teste',owner:'Rafael Lima',value:125000,stage:'Proposta',color:'slate',createdAt:'2026-12-01'};
+ it('requires a valid reason and a description for Other before any mutation',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.opportunities.add(deal);
+  await expect(moveOpportunity(deal.id,'Perdida','Rafael Lima')).rejects.toThrow(/motivo válido/);
+  await expect(moveOpportunity(deal.id,'Perdida','Rafael Lima','Outros','  ')).rejects.toThrow(/Descreva/);
+  expect(await crmDb.opportunities.get(deal.id)).toMatchObject({stage:'Proposta'});
+  expect(await crmDb.domainEvents.count()).toBe(0);expect(await crmDb.auditLogs.count()).toBe(0);
+  await crmDb.delete();
+ });
+ it.each([['Preço',undefined],['Outros','Integração necessária não disponível']])('persists loss reason, full snapshots and preserves history after reopening: %s',async(reason,description)=>{
+  await crmDb.delete();await crmDb.open();await crmDb.opportunities.add(deal);
+  const lost=await moveOpportunity(deal.id,'Perdida','Rafael Lima',reason,description);
+  expect(lost?.event).toMatchObject({type:'opportunity.lost',entity:'opportunity',recordId:String(deal.id),actor:'Rafael Lima',origin:'manual'});
+  const closed=await crmDb.opportunities.get(deal.id) as (typeof deal & {lossReason:string;lossReasonDetails?:string;lossHistory:Array<{reason:string;actor:string}>});
+  expect(closed).toMatchObject({stage:'Perdida',lossReason:reason,lossReasonDetails:description,lossHistory:[{reason,actor:'Rafael Lima'}]});
+  const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===lost!.event.id);
+  expect(audit).toMatchObject({action:'opportunity.lost',changedFields:expect.arrayContaining(['stage','lossReason','lossHistory']),before:{stage:'Proposta'},after:{stage:'Perdida',lossReason:reason},result:'success'});
+  await moveOpportunity(deal.id,'Negociação','Rafael Lima');
+  const reopened=await crmDb.opportunities.get(deal.id) as typeof closed;
+  expect(reopened.stage).toBe('Negociação');expect(reopened.lossReason).toBeUndefined();expect(reopened.lossHistory).toHaveLength(1);
+  expect(await crmDb.domainEvents.where('recordId').equals(String(deal.id)).count()).toBe(2);
+  await crmDb.delete();
+ });
+ it('does not close a deal when a non-authorized actor attempts the mutation',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.opportunities.add(deal);
+  await expect(moveOpportunity(deal.id,'Perdida','Pedro Alves','Preço')).rejects.toThrow(/não autorizada/);
+  expect(await crmDb.opportunities.get(deal.id)).toMatchObject({stage:'Proposta'});
+  expect(await crmDb.domainEvents.count()).toBe(0);expect(await crmDb.auditLogs.count()).toBe(0);
+  await crmDb.delete();
+ });
+ it('records proposal, owner reassignment and loss with complete before/after snapshots',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.opportunities.add(deal);
+  await moveOpportunity(deal.id,'Negociação','Rafael Lima');await moveOpportunity(deal.id,'Proposta','Rafael Lima');
+  await assignOpportunityOwner(deal.id,'Camila Nunes','Rafael Lima');
+  const rows=await crmDb.auditLogs.toArray();
+  const byAction=Object.fromEntries(rows.map(row=>[row.action,row]));
+  expect(Object.keys(byAction).sort()).toEqual(['opportunity.assigned','opportunity.proposal','opportunity.stage-changed'].sort());
+  expect(byAction['opportunity.proposal']).toMatchObject({changedFields:expect.arrayContaining(['stage']),before:{stage:'Negociação'},after:{stage:'Proposta'},actor:'Rafael Lima'});
+  expect(byAction['opportunity.assigned']).toMatchObject({changedFields:['owner'],before:{owner:'Rafael Lima'},after:{owner:'Camila Nunes'}});
+  await crmDb.delete();
+ });
+ it('rolls back opportunity stage and event when audit persistence fails',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.opportunities.add(deal);
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));
+  await expect(moveOpportunity(deal.id,'Perdida','Rafael Lima','Preço')).rejects.toThrow('audit unavailable');
+  expect(await crmDb.opportunities.get(deal.id)).toMatchObject({stage:'Proposta'});expect(await crmDb.domainEvents.count()).toBe(0);expect(await crmDb.auditLogs.count()).toBe(0);
+  spy.mockRestore();await crmDb.delete();
+ });
+});
+
+describe('Core audit mutation variants',()=>{
+ const empty={leads:[],contacts:[],companies:[]};
+ it('audits lead archive and physical deletion without cascading unrelated rows',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const lead={id:'lead-variant',name:'Lead QA',company:'Acme',email:'lead@acme.example',source:'Site',stage:'Novo' as const,owner:'Rafael Lima'};
+  await persistCoreMutation(empty,{...empty,leads:[lead]},'Mariana Costa');
+  await persistCoreMutation({...empty,leads:[lead]},{...empty,leads:[{...lead,archived:true}]},'Mariana Costa');
+  const archive=(await crmDb.auditLogs.toArray()).find(row=>row.action==='lead.archived');
+  expect(archive).toMatchObject({before:{stage:'Novo'},after:{archived:true},changedFields:['archived'],result:'success'});expect(archive?.before).not.toHaveProperty('archived');
+  await persistCoreMutation({...empty,leads:[{...lead,archived:true}]},empty,'Mariana Costa');
+  expect(await crmDb.leads.get(lead.id)).toBeUndefined();
+  expect((await crmDb.auditLogs.toArray()).filter(row=>row.recordId===lead.id).map(row=>row.action).sort()).toEqual(['lead.created','lead.archived','lead.deleted'].sort());
+  expect(await crmDb.contacts.count()).toBe(0);expect(await crmDb.companies.count()).toBe(0);
+  await crmDb.delete();
+ });
+ it('preserves lead references and rolls back attempted physical deletion',async()=>{
+  await crmDb.delete();await crmDb.open();const lead={id:'lead-linked',name:'Lead linked',company:'Acme',email:'linked@acme.example',source:'Site',stage:'Novo' as const,owner:'QA'};
+  await crmDb.leads.add(lead);await crmDb.activities.add({id:'linked-activity',title:'Follow-up',kind:'Ligação',dueAt:'2026-12-10',related:lead.company,leadId:lead.id,owner:'QA',status:'Pendente'});
+  await expect(persistCoreMutation({...empty,leads:[lead]},empty,'Mariana Costa')).rejects.toThrow(/vinculadas/);
+  expect(await crmDb.leads.get(lead.id)).toBeDefined();expect(await crmDb.activities.get('linked-activity')).toMatchObject({leadId:lead.id});expect(await crmDb.auditLogs.count()).toBe(0);expect(await crmDb.domainEvents.count()).toBe(0);
+  await crmDb.delete();
+ });
+ it.each(['contact','company'] as const)('persists %s edit snapshots and preserves non-form fields',async(kind)=>{
+  await crmDb.delete();await crmDb.open();
+  const before=kind==='contact'?{...empty,companies:[{id:'c-edit',name:'Acme',segment:'Tech',owner:'QA',archived:true}],contacts:[{id:'ct-edit',name:'Ana',email:'ana@acme.example',companyId:'c-edit',role:'Finance',owner:'QA',archived:true}]}:{...empty,companies:[{id:'co-edit',name:'Acme',segment:'Tech',owner:'QA',archived:true}]};
+  const after=kind==='contact'?{...before,contacts:before.contacts.map(row=>({...row,name:'Ana Souza'}))}:{...before,companies:before.companies.map(row=>({...row,segment:'Serviços'}))};
+  await persistCoreMutation(empty,before,'Mariana Costa');await persistCoreMutation(before,after,'Mariana Costa');
+  const record=kind==='contact'?await crmDb.contacts.get('ct-edit'):await crmDb.companies.get('co-edit');
+  expect(record).toMatchObject({archived:true,...(kind==='contact'?{name:'Ana Souza'}:{segment:'Serviços'})});
+  const audit=(await crmDb.auditLogs.toArray()).find(row=>row.action===`${kind}.updated`);
+  expect(audit).toMatchObject({before:{archived:true},after:{archived:true},changedFields:[kind==='contact'?'name':'segment'],actor:'Mariana Costa'});
+  await crmDb.delete();
+ });
 });
 
 describe('auditoria transversal transacional',()=>{

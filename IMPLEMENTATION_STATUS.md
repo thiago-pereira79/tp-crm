@@ -146,3 +146,13 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - RB-07: **Resolvido funcionalmente**, baseado em implementação e evidência de teste. RB-06: permanece aberto porque variantes de mutação da matriz ainda aguardam assertions específicas. Auditoria transversal: **Parcial**, não encerrada.
 - Regressão Sprint 01.2: `npm ci`, typecheck, lint, Vitest, build e `npm audit --audit-level=low` aprovados; Chromium isolado 20/20. Playwright completo: 22 aprovados e Firefox bloqueado antes da página por `Could not find profile folder`. O primeiro Chromium isolado falhou por porta 4173 ocupada durante execução concorrente; reexecutado sozinho, passou 20/20.
 - Build atualizado: JS principal 496,74 kB min / 143,69 kB gzip; chunk lazy de gráficos 409,71 kB / 116,99 kB. Schema continua v6; sem migração.
+
+## Sprint 01.3 — RB-06 e perda de oportunidade (7 de dezembro de 2026)
+
+- Confirmado commit inicial `f5f13fa` e árvore limpa.
+- Implementado motivo de perda obrigatório e histórico de perdas; “Outros” requer descrição, oportunidades legadas não são preenchidas artificialmente. Relatórios incluem distribuição e drill-down por motivo.
+- Pipeline permite atribuição de responsável; mutações de proposta, perda e atribuição gravam snapshots, evento e auditoria atomicamente e verificam o ator pela política central.
+- Core preserva campos não editáveis em contato/empresa e bloqueia exclusão de lead com atividade/oportunidade relacionada para evitar órfãos.
+- Sem migração; IndexedDB permanece v6 e compatível com backup JSON genérico.
+- Validação: `npm ci`; typecheck; lint; Vitest 72/72; Chromium E2E 21/21; suíte completa 23 passou e Firefox bloqueou antes da aplicação; build/audit/diff-check aguardam registro final desta execução.
+- **Status:** RB-07 resolvido; RB-01 bloqueado por `Could not find profile folder`; RB-06 **parcial e aberto**. Pendências exatas estão em `docs/AUDIT_COVERAGE_MATRIX.md`, incluindo estados de atividade/contrato/campanha/segmento, merge de lead/contato, falhas de ações de automação, leitura coletiva e snapshots SLA. Sprint 01 não encerrada.

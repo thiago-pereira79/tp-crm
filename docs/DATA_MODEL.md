@@ -31,3 +31,7 @@ RFM, ABC e indicadores de Data Quality são derivados, sem snapshots. Lead Score
 ## Campos Fase 4.3
 
 `Campaign` acrescenta `audienceSegmentId`, `audienceLeadIds` e `audienceUpdatedAt`: referência ao critério dinâmico e snapshot dos participantes. `Ticket` acrescenta `slaMode`, snapshot de `timezone`, dias, horário, feriados, minutos restantes durante pausa e `firstResponseAt` registrado na primeira transição para atendimento. A configuração global atual reside como JSON validado em `metadata['sla-policy']`; não exige nova versão de schema e não apaga os dados v6. Eventos e auditoria permanecem nas stores existentes.
+
+## Campos opcionais de oportunidade (Sprint 01.3)
+
+`Opportunity.lossReason`, `lossReasonDetails` e `lossHistory[]` são propriedades não indexadas acrescentadas sem migração. Registros v6 preexistentes continuam válidos e sem motivo. O backup JSON preserva os campos; restauração mantém a validação referencial existente. O pipeline aberto continua definido como toda oportunidade cujo estágio não seja `Ganha` nem `Perdida`.

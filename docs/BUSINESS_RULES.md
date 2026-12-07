@@ -1,5 +1,15 @@
 # Regras de negócio
 
+## Oportunidades perdidas (Sprint 01.3)
+
+- Toda transição atual para `Perdida` deve incluir um dos motivos cadastrados em `src/opportunityMutations.ts`: Preço, Concorrência, Ausência de orçamento, Falta de interesse, Momento inadequado, Produto ou serviço incompatível, Ausência de retorno ou Outros.
+- `Outros` exige descrição não vazia. A validação é executada no serviço de domínio antes da transação e no formulário do Pipeline.
+- A transição grava `lossReason`, `lossReasonDetails` quando aplicável e acrescenta uma entrada com motivo, data e ator a `lossHistory`; evento, snapshots e auditoria são atômicos com a mudança da oportunidade.
+- Reabrir limpa somente o motivo da perda atual e mantém o histórico. Uma perda posterior acrescenta outra ocorrência.
+- Oportunidades históricas sem esses campos permanecem sem motivo inventado. Relatórios as agrupam como “Legado sem motivo informado”.
+- O motivo é opcional e não indexado, logo não altera o schema IndexedDB v6. O backup JSON mantém propriedades adicionais sem migração.
+- Exclusão física de lead é recusada se houver atividades ou oportunidades vinculadas; arquivamento permanece a opção sem remoção de referência.
+
 ## Implementadas
 
 - Conversão reutiliza empresa por nome normalizado, evita contato duplicado por e-mail e marca lead convertido.

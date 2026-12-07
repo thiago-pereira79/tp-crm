@@ -37,7 +37,12 @@ export async function persistCoreMutation(before:CoreData,after:CoreData,actor:s
   for(const id of new Set([...oldById.keys(),...newById.keys()])){const old=oldById.get(id),next=newById.get(id);if(old&&next&&JSON.stringify(old)===JSON.stringify(next))continue;const action=!old?'create':!next?'delete':next.archived&&!old.archived?'archive':collection==='leads'&&old.stage!=='Convertido'&&next.stage==='Convertido'?'convert':'update';assertCanPerform(actor,entity,action)}
  }
  const events:DomainEventRecord[]=[];
- await crmDb.transaction('rw',[crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.domainEvents,crmDb.auditLogs],async()=>{
+ await crmDb.transaction('rw',[crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.opportunities,crmDb.activities,crmDb.domainEvents,crmDb.auditLogs],async()=>{
+  const oldLeads=before.leads as Array<{id:string}>,newLeadIds=new Set((after.leads as Array<{id:string}>).map(row=>row.id));
+  for(const removed of oldLeads.filter(row=>!newLeadIds.has(row.id))){
+   const [activityCount,opportunityCount]=await Promise.all([crmDb.activities.where('leadId').equals(removed.id).count(),crmDb.opportunities.where('sourceLeadId').equals(removed.id).count()]);
+   if(activityCount||opportunityCount)throw new Error(`O lead ${removed.id} possui atividades ou oportunidades vinculadas e não pode ser excluído.`);
+  }
   for(const [collection,entity] of collections){
    const table=collection==='leads'?crmDb.leads:collection==='contacts'?crmDb.contacts:crmDb.companies;
    const oldRows=before[collection] as Array<Record<string,unknown>&{id:string}>;

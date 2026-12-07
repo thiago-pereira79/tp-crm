@@ -62,14 +62,14 @@ export async function executeAutomationsForEvent(event:DomainEventRecord,onlyRul
     }
     run.finishedAt=new Date().toISOString();
     const executionEvent:DomainEventRecord={id:uuid(),type:'automation.executed',entity:'automation',recordId:rule.id,occurredAt:run.finishedAt,actor:event.actor,origin:'automated',correlationId:event.correlationId,payload:{ruleId:rule.id,eventId:event.id,actionsApplied:run.actionsApplied},depth:(event.depth??0)+1};
-    const audit={id:uuid(),entity:'automation',recordId:rule.id,action:'automation.executed',occurredAt:run.finishedAt,actor:event.actor,origin:'automated' as const,result:'success' as const,correlationId:event.correlationId,changedFields:['actionsApplied'],before:{actionsApplied:0},after:{actionsApplied:run.actionsApplied},eventId:executionEvent.id};
+    const audit={id:uuid(),entity:'automation',recordId:rule.id,action:'automation.executed',occurredAt:run.finishedAt,actor:event.actor,automationId:rule.id,origin:'automated' as const,result:'success' as const,correlationId:event.correlationId,changedFields:['actionsApplied'],before:{actionsApplied:0},after:{actionsApplied:run.actionsApplied},eventId:executionEvent.id};
     await crmDb.domainEvents.add(executionEvent);
     await crmDb.automationRuns.add(run);await crmDb.auditLogs.add(audit);
    });
    runs.push(run);
   }catch(error){
    const failure:AutomationRun={...run,id:uuid(),finishedAt:new Date().toISOString(),status:'failure',reason:error instanceof Error?error.message:'Falha desconhecida',actionsApplied:0};
-   await crmDb.automationRuns.put(failure);await recordDomainEvent({type:'automation.failed',entity:'automation',recordId:rule.id,actor:event.actor,origin:'automated',correlationId:event.correlationId,payload:{ruleId:rule.id,eventId:event.id,error:failure.reason}});runs.push(failure);
+   await crmDb.automationRuns.put(failure);await recordDomainEvent({type:'automation.failed',entity:'automation',recordId:rule.id,actor:event.actor,origin:'automated',automationId:rule.id,correlationId:event.correlationId,payload:{ruleId:rule.id,eventId:event.id,error:failure.reason}});runs.push(failure);
   }
  }
  return runs;

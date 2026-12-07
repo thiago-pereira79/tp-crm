@@ -3,9 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Archive, Building2, Check, ContactRound, Pencil, Plus, Search, UserRound, UserRoundCheck, Users, X } from 'lucide-react';
 import type { Company, Contact, CoreData, Lead } from './core';
 import { convertLeadToContact, demoCoreData, readCoreData } from './core';
-import { crmDb, initializeCoreDatabase, saveCoreDatabase } from './database';
+import { crmDb, initializeCoreDatabase } from './database';
 import { calculateLeadScore } from './leadScoring';
-import { dispatchDomainEvent } from './automationEngine';
+import { dispatchDomainEvent, executeAutomationsForEvent } from './automationEngine';
+import { persistCoreMutation } from './governance';
 
 type Kind='Leads'|'Contatos'|'Empresas';
 type RecordType=Lead|Contact|Company;
@@ -26,7 +27,7 @@ const fields:Record<Kind,Field[]>={
   Empresas:[{key:'name',label:'Empresa',placeholder:'Nome da empresa',required:true},{key:'segment',label:'Segmento',placeholder:'Setor de atuação'},{key:'owner',label:'Responsável',placeholder:'Pessoa responsável',required:true}],
 };
 
-export default function CoreModule({kind,onNotify,initialRecordId}:{kind:Kind;onNotify:(message:string)=>void;initialRecordId?:string}){
+export default function CoreModule({kind,onNotify,initialRecordId,actor='Administrador TP CRM'}:{kind:Kind;onNotify:(message:string)=>void;initialRecordId?:string;actor?:string}){
   const [data,setData]=useState<CoreData>(()=>{const loaded=readCoreData();return loaded===demoCoreData?{...demoCoreData,leads:[...demoCoreData.leads],companies:[...demoCoreData.companies],contacts:[...demoCoreData.contacts]}:loaded});
   const [query,setQuery]=useState(''),[editing,setEditing]=useState<RecordType|null>(null),[creating,setCreating]=useState(false),[form,setForm]=useState<Record<string,string>>({});
   const activities=useLiveQuery(()=>crmDb.activities.toArray(),[],[])??[];
@@ -35,10 +36,7 @@ export default function CoreModule({kind,onNotify,initialRecordId}:{kind:Kind;on
   const title=kind,collection=kind==='Leads'?'leads':kind==='Contatos'?'contacts':'companies';
   const records=(data[collection] as RecordType[]).filter(record=>!record.archived);
   const visible=useMemo(()=>records.filter(record=>JSON.stringify(record).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))),[records,query]);
-  const persist=(next:CoreData)=>{const before=data;setData(next);void saveCoreDatabase(next).then(async()=>{
-    const mapping=[['leads','lead'],['contacts','contact'],['companies','company']] as const;
-    for(const [collectionName,entity] of mapping){const oldRows=before[collectionName] as Array<Record<string,unknown>&{id:string}>;const newRows=next[collectionName] as Array<Record<string,unknown>&{id:string}>;for(const row of newRows){const old=oldRows.find(item=>item.id===row.id);const changed=old?Object.keys(row).filter(key=>JSON.stringify(old[key])!==JSON.stringify(row[key])):[];if(old&&changed.length===0)continue;const base={entity,recordId:row.id,actor:String(row.owner??'Mariana Costa'),origin:'manual' as const,changedFields:changed,before:old,after:row,payload:{...row,id:row.id,name:row.name,company:row.company,companyId:entity==='company'?row.id:row.companyId,owner:row.owner}};let type=`${entity}.${old?'updated':'created'}`;if(entity==='lead'&&old&&old.stage!=='Convertido'&&row.stage==='Convertido')type='lead.converted';else if(entity==='lead'&&old&&old.stage!=='Qualificado'&&row.stage==='Qualificado')type='lead.qualified';await dispatchDomainEvent({type,...base});if(entity==='lead'&&row.stage!=='Convertido'){const newScore=calculateLeadScore(row as unknown as Lead,activities),oldScore=old?calculateLeadScore(old as unknown as Lead,activities):undefined;if(oldScore&&oldScore.classification!==newScore.classification)await dispatchDomainEvent({type:'lead.score-changed',entity,recordId:row.id,actor:String(row.owner??'Mariana Costa'),origin:'system',changedFields:['score'],before:{score:oldScore.score,classification:oldScore.classification},after:{score:newScore.score,classification:newScore.classification},payload:{...base.payload,score:newScore.score,classification:newScore.classification}});if(newScore.classification==='Quente'&&oldScore?.classification!=='Quente')await dispatchDomainEvent({type:'lead.hot',entity,recordId:row.id,actor:String(row.owner??'Mariana Costa'),origin:'system',payload:{...base.payload,score:newScore.score,classification:newScore.classification}})}}}
-  }).catch(()=>onNotify('Não foi possível gravar em IndexedDB'))};
+  const persist=(next:CoreData)=>{const before=data;void persistCoreMutation(before,next,actor).then(async events=>{setData(next);for(const event of events)await executeAutomationsForEvent(event);for(const lead of next.leads){const old=before.leads.find(item=>item.id===lead.id);if(lead.stage==='Convertido'||(old&&old.stage==='Convertido'))continue;const current=calculateLeadScore(lead,activities),previous=old?calculateLeadScore(old,activities):undefined;if((!previous&&current.classification==='Quente')||(previous&&previous.classification!==current.classification)){const type=current.classification==='Quente'?'lead.hot':'lead.score-changed';await dispatchDomainEvent({type,entity:'lead',recordId:lead.id,actor,origin:'system',changedFields:['score'],before:previous?{score:previous.score,classification:previous.classification}:undefined,after:{score:current.score,classification:current.classification},payload:{...lead,id:lead.id,name:lead.name,owner:lead.owner,score:current.score,classification:current.classification}})}}}).catch(()=>onNotify('Não foi possível gravar a alteração e sua auditoria; nenhuma alteração foi mantida'))};
   const beginCreate=()=>{setForm(kind==='Contatos'?{companyId:data.companies.find(company=>!company.archived)?.id??''}:kind==='Leads'?{interest:'Médio'}:{});setCreating(true)};
   const beginEdit=(record:RecordType)=>{setEditing(record);setForm({...record} as unknown as Record<string,string>)};
   const [openedTarget,setOpenedTarget]=useState('');

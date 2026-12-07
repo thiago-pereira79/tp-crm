@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { searchOpportunities, sumOpportunityValues } from '../domain';
 import { convertLeadToContact, demoCoreData } from '../core';
-import { crmDb, initializeCoreDatabase, saveCoreDatabase } from '../database';
+import { crmDb, initializeCoreDatabase } from '../database';
 import { calculateChurnRate, calculateCsat, calculateCustomerHealth, calculateMonthlyChurn, calculateNps, type ContractRecord, type SurveyRecord } from '../customerSuccess';
 import { slaDeadline, ticketSlaState, toggleTicketSla, type SlaPolicy } from '../ticketSla';
 import { calculateLeadScore } from '../leadScoring';
@@ -11,6 +11,7 @@ import { calculateCampaignMetrics, type CampaignRecord } from '../campaigns';
 import { calculateAbc, calculateRfm, filterBySegment, type SegmentCandidate } from '../intelligence';
 import { buildCsv, escapeCsvCell } from '../csv';
 import { recordDomainEvent, type AutomationRule } from '../governance';
+import { persistCoreMutation } from '../governance';
 import { executeAutomationsForEvent, simulateRule } from '../automationEngine';
 import { evaluateTemporalEvents } from '../automationEngine';
 import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
@@ -38,7 +39,7 @@ describe('opportunities', () => {
     const seeded=await initializeCoreDatabase();
     expect(seeded.leads).toHaveLength(3);
     const changed={...seeded,leads:[...seeded.leads,{id:'test',name:'Teste',company:'Exemplo',email:'teste@example.test',source:'Teste',stage:'Novo' as const,owner:'QA'}]};
-    await saveCoreDatabase(changed);
+    await persistCoreMutation(seeded,changed,'QA');
     const reloaded=await initializeCoreDatabase();
     expect(reloaded.leads.some(item=>item.id==='test')).toBe(true);
     await crmDb.delete();
@@ -62,6 +63,31 @@ describe('opportunities', () => {
   });
 });
 
+describe('auditoria transversal transacional',()=>{
+ it('grava criação e edição de lead com ator, campos e snapshots corretos',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const empty={leads:[],contacts:[],companies:[]};
+  const created={id:'audit-lead',name:'Lead QA',company:'QA Ltda',email:'qa@example.test',source:'Evento',stage:'Novo' as const,owner:'Consultora'};
+  await persistCoreMutation(empty,{...empty,leads:[created]},'Analista QA');
+  const edited={...created,owner:'Gestora QA',stage:'Qualificado' as const};
+  const events=await persistCoreMutation({...empty,leads:[created]},{...empty,leads:[edited]},'Analista QA');
+  const log=await crmDb.auditLogs.where('action').equals('lead.qualified').first();
+  expect(events[0].type).toBe('lead.qualified');
+  expect(log).toMatchObject({actor:'Analista QA',actorId:'analista-qa',profile:'Perfil demonstrativo não identificado',entity:'lead',origin:'manual',result:'success',changedFields:expect.arrayContaining(['owner','stage']),before:created,after:edited});
+  expect(await crmDb.leads.get('audit-lead')).toEqual(edited);
+  await crmDb.delete();
+ });
+ it('reverte a escrita de negócio se a persistência da auditoria falhar',async()=>{
+  await crmDb.delete();await crmDb.open();
+  const empty={leads:[],contacts:[],companies:[]},created={id:'rollback-lead',name:'Lead QA',company:'QA Ltda',email:'qa@example.test',source:'Evento',stage:'Novo' as const,owner:'QA'};
+  vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit write failed'));
+  await expect(persistCoreMutation(empty,{...empty,leads:[created]},'Analista QA')).rejects.toThrow('audit write failed');
+  expect(await crmDb.leads.get(created.id)).toBeUndefined();
+  expect(await crmDb.domainEvents.where('recordId').equals(created.id).count()).toBe(0);
+  vi.restoreAllMocks();await crmDb.delete();
+ });
+});
+
 describe('backup local versionado',()=>{
   it('exports and transactionally restores the CRM stores',async()=>{
     await crmDb.delete(); await crmDb.open();
@@ -72,6 +98,7 @@ describe('backup local versionado',()=>{
     await restoreCrmBackup(backup);
     expect(await crmDb.leads.count()).toBe(original);
     expect(await crmDb.leads.get('backup-extra')).toBeUndefined();
+    expect(await crmDb.auditLogs.where('action').equals('backup.restored').count()).toBe(1);
     await crmDb.delete();
   });
   it('rejects incompatible or relationally invalid backups before changing data',async()=>{
@@ -97,6 +124,7 @@ describe('backup local versionado',()=>{
     expect(await crmDb.orders.count()).toBe(4);
     expect(entries.get('tpcrm-theme')).toBe('light');
     expect(entries.get('tpcrm-language')).toBe('pt-BR');
+    expect(await crmDb.auditLogs.where('action').equals('demo.reset').count()).toBe(1);
     delete (globalThis as {localStorage?:Storage}).localStorage;
     await crmDb.delete();
   });

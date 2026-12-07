@@ -109,6 +109,11 @@ export class TpCrmDatabase extends Dexie {
       automationRuns:'&id, [ruleId+eventId], ruleId, eventId, status, startedAt',
       metadata:'&key',
     });
+    const demoProfiles:Record<string,string>={'Mariana Costa':'Administrador','Administrador TP CRM':'Administrador','Administrador':'Administrador','Rafael Lima':'Gestor comercial','Camila Nunes':'Analista de CRM','Ana Ribeiro':'Consultor comercial','Julia Martins':'Analista de Customer Success','Pedro Alves':'Analista de atendimento','Sistema TP CRM':'Sistema','Sistema':'Sistema'};
+    this.auditLogs.hook('creating',(_key,record)=>{
+      record.actorId??=record.actor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+      record.profile??=demoProfiles[record.actor]??'Perfil demonstrativo não identificado';
+    });
   }
 }
 export const crmDb=new TpCrmDatabase();
@@ -124,12 +129,6 @@ export async function initializeCoreDatabase():Promise<CoreData>{
     return {leads,companies,contacts};
   });
 }
-export async function saveCoreDatabase(data:CoreData):Promise<void>{
-  await crmDb.transaction('rw',crmDb.leads,crmDb.companies,crmDb.contacts,async()=>{
-    await Promise.all([crmDb.leads.clear(),crmDb.companies.clear(),crmDb.contacts.clear()]);
-    await Promise.all([crmDb.leads.bulkPut(data.leads),crmDb.companies.bulkPut(data.companies),crmDb.contacts.bulkPut(data.contacts)]);
-  });
-}
 export async function initializeOpportunityDatabase(seed:Deal[]):Promise<Deal[]>{
   return crmDb.transaction('rw',crmDb.opportunities,crmDb.metadata,async()=>{
     if(!await crmDb.metadata.get('opportunity-seed-v1')){
@@ -140,9 +139,6 @@ export async function initializeOpportunityDatabase(seed:Deal[]):Promise<Deal[]>
     }
     return crmDb.opportunities.toArray();
   });
-}
-export async function saveOpportunityDatabase(deals:Deal[]):Promise<void>{
-  await crmDb.transaction('rw',crmDb.opportunities,async()=>{await crmDb.opportunities.clear();await crmDb.opportunities.bulkPut(deals)});
 }
 export async function initializeCustomerSuccessDatabase():Promise<void>{
   await initializeCoreDatabase();

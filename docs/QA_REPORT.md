@@ -97,3 +97,33 @@ Playwright foi executado apenas em Chromium. Firefox/WebKit, mobile/tablet, aces
 ### Limites desta validação
 
 Não foram testadas todas as rotas e larguras pedidas, WCAG 2.2 AA, Lighthouse, todos os perfis em todos os browsers, nem todos os gatilhos de automação. Firefox está bloqueado pelo runtime. Fase 4 e Fase 5 seguem incompletas. Commit local `fix: consolidate CRM integrations and business-hour SLA`; árvore limpa. Não foi configurado remoto nem publicado o produto.
+
+## Sprint de encerramento 01 — rodada final (6 de dezembro de 2026)
+
+### Implementação e rastreabilidade
+
+- Inventário das chamadas IndexedDB de código de aplicação criado em `docs/AUDIT_COVERAGE_MATRIX.md`; seeds/migrações e preferências/session foram distinguidos de escritas de negócio.
+- `persistCoreMutation` grava diferenças individuais de lead, contato e empresa, evento e auditoria na mesma transação; falha simulada no `auditLogs.add` reverte registro e evento.
+- Oportunidades agora gravam somente o registro alterado junto a evento/auditoria, sem limpar e reescrever a store. Customer Success usa mutação auditada para contratos, pedidos, pesquisas, onboarding, interação/última interação e tarefas de retenção.
+- Restauração de backup preserva logs importados e acrescenta `backup.restored` na mesma transação. Reset grava `demo.reset` na transação que restaura o seed e substitui explicitamente o histórico anterior.
+- Hook IndexedDB preenche `actorId` derivado e perfil demonstrativo conhecido em novos audit logs; a interface mostra usuário, perfil, correlação e snapshots. Filtros incluem entidade, usuário, ação, origem e período. Registro relacionado navega quando existe módulo compatível.
+- Schema permanece IndexedDB v6; não houve alteração de stores/índices nem migração. MASTER PROMPT foi copiado integralmente do anexo para `docs/MASTER_PROMPT.md`.
+
+### Comandos e resultados reais
+
+- `npm ci`: passou; 183 pacotes instalados / 184 auditados. Aviso de script opcional não aprovado `fsevents@2.3.3`; nenhum script foi aprovado.
+- `npm run typecheck`: passou.
+- `npm run lint`: passou.
+- `npm run test`: 31/31 passaram, incluindo snapshots before/after, ator/perfil, backup/reset e rollback quando a escrita de auditoria falha.
+- `npm run test:e2e`: 21 passaram; 1 falhou antes da aplicação no launch do Firefox Playwright com `Could not find profile folder`. Chromium funcional, WebKit desktop smoke e Chromium mobile emulado passaram.
+- `npx playwright test --project=chromium`: 19/19 passaram isoladamente após as assertivas de auditoria em vendas, Customer Success e automações.
+- `npm run build`: passou em ES2020; 2.204 módulos. JS principal 493,09 kB min / 142,57 kB gzip; chunk lazy de gráfico 409,71 kB / 116,99 kB gzip.
+- `npm audit`: zero vulnerabilidades reportadas. `git diff --check`: sem erros até a inclusão das anotações finais.
+- Preview de produção em `http://127.0.0.1:4175/`: lead criado, detalhe `lead.created` conferido (snapshots, `actorId`/perfil), navegação direta ao lead e persistência após reload passaram; zero `pageerror`. Evidência: `docs/evidence/production-build/audit-trail-interaction.png`.
+
+### Limites e status
+
+- Firefox permanece bloqueado antes de carregar a aplicação e não foi validado; não classificar o problema ambiental como aprovação nem como falha do CRM.
+- Nem cada mutação e cada perfil demonstrativo têm E2E próprio de sucesso/falha. A matriz explicita cobertura e lacunas. Eventos derivados de scoring/automation são processados após o commit base; ações próprias do motor mantêm sua transação.
+- Reset/backup ainda não têm fault-injection E2E para cada etapa. A auditoria é local e mutável, sem garantias de não repúdio/imutabilidade.
+- Status desta sprint: **Implementado, aguardando validação comportamental exaustiva**. Fases 4/5 e release continuam incompletas; RB-01, RB-02 e RB-06 seguem registrados.

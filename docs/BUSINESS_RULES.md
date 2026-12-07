@@ -14,7 +14,7 @@
 - Workflows só processam regras ativas e não arquivadas. Condições são AND/OR com operadores equals, notEquals, contains, greaterThan, lessThan e exists. Simular calcula correspondência/ações sem gravar.
 - Execução é idempotente por par regra/evento; atividades usam ID determinístico composto para impedir duplicidade. Tentativas com falha não preservam ações, já que todas as ações locais, run e auditoria estão na mesma transação. Falhas podem ser tentadas manualmente até três vezes. Limite diário padrão por regra é 100 (customizadas 50); profundidade máxima é 3. Ações não emitem recursão automática.
 - Gatilhos temporais avaliam-se na abertura do app/módulo: atividade pendente vencida, SLA dentro da última hora/violado, oportunidade aberta há 14 dias desde criação, renovação dentro de 30 dias, cliente com Health Score <50 e interação ausente há pelo menos 30 dias. Chave de evento é deduplicada em metadata.
-- SLA continua com horas corridas: Alta 4h, Normal 8h, Baixa 24h; risco é sinalizado dentro da última hora. Pausar congela o relógio e retomar desloca o vencimento pelo intervalo pausado. Horário comercial permanece não implementado.
+- SLA padrão usa horas corridas: Alta 4h, Normal 8h, Baixa 24h; risco é sinalizado dentro da última hora. Pausar congela o relógio e retomar desloca o vencimento pelo intervalo pausado. A modalidade comercial opcional e seu snapshot por chamado estão descritos na seção Fase 4.3 abaixo.
 - Notificações são locais, têm chave única, status lida/não lida e não enviam push/email/mensagem externa.
 - Data Quality: completude = campos preenchidos ÷ campos requeridos (5 lead, 4 contato, 3 empresa); unicidade = emails normalizados distintos ÷ emails preenchidos, excluindo leads convertidos porque a conversão gera contato com o mesmo endereço; validade = registros de lead/contato com email válido ÷ registros ativos de lead/contato (email vazio não é válido); consistência = referências válidas ÷ referências verificáveis (empresa de contato, FK presentes de atividade/chamado, lead de origem, campanha e FKs de contrato/pedido/pesquisa/perfil); atualização = lead com última interação ou criação em até 90 dias e empresa com perfil de interação em até 90 dias, divididos pelo conjunto elegível. Denominadores vazios resultam em nulo.
 - Duplicidade confirmada compara emails (lead/contato) e nomes de empresa após NFD/acento, caixa e pontuação normalizados dentro do mesmo tipo. Suspeita de empresa usa distância Levenshtein normalizada ≥90% e <100%; não entra como duplicidade confirmada.
@@ -24,7 +24,7 @@
 
 ## Pendentes
 
-Cobertura integral de BI e drill-down, segmentos como audiência de campanha, seleção do registro por busca, importação para outros módulos e todos os gatilhos de insight seguem pendentes. Auditoria ainda não abrange cada operação de todos os domínios; migração de horário comercial para SLA permanece pendente.
+Cobertura integral de BI e drill-down, importação para outros módulos e todos os gatilhos de insight seguem pendentes. Horário comercial opcional de SLA foi implementado e está documentado nesta página. A auditoria agora cobre os caminhos de escrita de negócio listados em [AUDIT_COVERAGE_MATRIX.md](AUDIT_COVERAGE_MATRIX.md); a validação automatizada de cada operação e perfil continua parcial.
 
 
 ## Fase 4.3 — regras acrescentadas

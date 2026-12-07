@@ -158,7 +158,7 @@ test('campanha materializa público de segmento sem alterar atribuição de aqui
  await expect(row).toContainText('elegíveis 4 · participantes 4');
  expect(await row.locator('td').nth(3).textContent()).toBe('0');
  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
- await expect(page.getByText('campaign.audience-refreshed')).toBeVisible();
+ await expect(page.getByRole('cell',{name:'campaign.audience-refreshed'})).toBeVisible();
 });
 
 test('converte lead em contato ligado à empresa e mantém dados após recarga', async ({ page }) => {
@@ -182,6 +182,13 @@ test('converte lead em contato ligado à empresa e mantém dados após recarga',
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
   await page.getByRole('button', { name: 'Contatos', exact: true }).click();
   await expect(page.getByRole('row', { name: /Aline E2E.*Órbita Testes.*aline@orbita\.example/ })).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  const conversion=page.getByRole('row').filter({hasText:'lead.converted'});
+  await expect(conversion).toContainText('Camila Nunes');
+  await conversion.getByRole('button',{name:'Detalhes'}).click();
+  const auditDetail=page.locator('.governance-detail');
+  await expect(auditDetail).toContainText('Qualificado');
+  await expect(auditDetail).toContainText('Convertido');
   expect(pageErrors).toEqual([]);
 });
 
@@ -194,6 +201,13 @@ test('cria oportunidade, move no pipeline e atualiza receita do dashboard', asyn
   await page.getByRole('button', { name: 'Criar oportunidade' }).click();
   await page.getByRole('button', { name: 'Pipeline', exact: true }).click();
   await page.getByLabel('Mover E2E Tecnologia').selectOption('Ganha');
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  const wonAudit=page.getByRole('row').filter({hasText:'opportunity.won'});
+  await expect(wonAudit).toContainText('Mariana Costa');
+  await wonAudit.getByRole('button',{name:'Detalhes'}).click();
+  await expect(page.locator('.governance-detail')).toContainText('Prospecção');
+  await expect(page.locator('.governance-detail')).toContainText('Ganha');
+  await page.getByRole('button',{name:'Fechar'}).click();
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
   await expect(page.locator('.metric-card').filter({ hasText: 'Receita fechada' }).getByText('R$ 12.500')).toBeVisible();
 });
@@ -219,16 +233,18 @@ test('cria e resolve chamado demonstrativo', async ({ page }) => {
   await expect(ticket.getByLabel('SLA No prazo para Falha de sincronização E2E')).toBeVisible();
   await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Em atendimento');
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
-  await expect(page.getByText('ticket.first-response')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'ticket.first-response'})).toBeVisible();
   await page.getByRole('button',{name:'Atendimento',exact:true}).click();
   await ticket.getByLabel('Status do chamado Falha de sincronização E2E').selectOption('Resolvido');
   await expect(ticket.getByLabel('Status do chamado Falha de sincronização E2E')).toHaveValue('Resolvido');
   await expect(ticket.getByLabel('SLA Resolvido para Falha de sincronização E2E')).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'ticket.resolved'})).toBeVisible();
 });
 
 test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS com persistência',async({page})=>{
   const pageErrors:string[]=[];page.on('pageerror',error=>pageErrors.push(error.message));
-  await enterDemo(page,'Analista de Customer Success',true);
+  await enterDemo(page,'Administrador',true);
   await page.getByRole('button',{name:'Customer Success',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Carteira de clientes'})).toBeVisible();
   await page.getByRole('button',{name:'Abrir Customer 360'}).first().click();
@@ -256,6 +272,11 @@ test('Customer 360 atualiza onboarding, interação, retenção, contrato e NPS 
   await expect(page.getByText('Contrato E2E')).toBeVisible();
   await expect(page.getByText('Experiência excelente')).toBeVisible();
   await expect(page.getByText(/Plano de retenção —/)).toBeVisible();
+  await page.getByRole('button',{name:'Auditoria',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'customer.onboarding-updated'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'customer.interaction-recorded'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'contract.created'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'customer.survey-recorded'})).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
@@ -360,7 +381,8 @@ test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao reca
   await page.locator('nav').getByRole('button',{name:'Notificações',exact:true}).click();
   await expect(page.getByText('Lead prioritário: Lead Automação E2E')).toHaveCount(1);
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
-  await expect(page.getByText('lead.created')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'lead.created'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'automation.executed'}).first()).toBeVisible();
   await page.getByRole('button',{name:'Automações',exact:true}).click();
   await expect(page.getByText('Primeiro contato',{exact:true}).first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -377,7 +399,7 @@ test('importação CSV valida, ignora duplicado e persiste auditoria',async({pag
   await page.getByRole('button',{name:'Confirmar importação'}).click();
   await expect(page.getByText(/2 processados · 1 importados · 1 ignorados · 0 rejeitados/)).toBeVisible();
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
-  await expect(page.getByText('csv.imported')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'csv.imported'})).toBeVisible();
   await page.getByRole('button',{name:'Leads',exact:true}).click();
   await expect(page.getByRole('row',{name:/Lead CSV E2E/})).toBeVisible();
 });
@@ -403,7 +425,7 @@ test('mesclagem confirmada preserva registro principal e gera trilha',async({pag
   await page.getByRole('button',{name:'Empresas',exact:true}).click();
   await expect(page.getByRole('row',{name:/Central/})).toHaveCount(1);
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
-  await expect(page.getByText('records.merged')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'records.merged'})).toBeVisible();
 });
 
 test('SLA comercial configurável persiste política e é usada em chamados novos',async({page})=>{

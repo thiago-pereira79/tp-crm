@@ -40,3 +40,10 @@
 - Teste Chromium direcionado e Vitest: restauração da demonstração pede confirmação, remove registro de visitante e repõe os dados seed do CRM, preservando o restante do navegador.
 - Perfis/jornadas restantes e acessibilidade do overlay não foram validados; o teste direcionado não substitui a suíte E2E completa.
 - A aplicação buildada, npm audit e `git diff --check` aguardam a rodada final pós-edições.
+
+## Sprint de encerramento 01 — auditoria transversal
+
+- Unit/integration: criação e edição Core; snapshots before/after; evento qualificado; ator demonstrativo, ID derivado e perfil; falha injetada na gravação do audit reverte negócio e evento. Backup e reset verificam que o registro das operações acompanha a restauração.
+- E2E Chromium: conversão de lead depois de criação, persistência após reload e consulta de detalhe mostrando valores antes/depois e usuário ativo; os fluxos preexistentes cobrem alteração de oportunidade, atividade/ticket/SLA, Customer 360, campanha, segmentos, importação, mesclagem, automação e leitura de auditoria.
+- Preview do build de produção em `127.0.0.1:4175`: criou lead, abriu registro `lead.created`, conferiu snapshot do email, recarregou e encontrou o registro persistido; zero `pageerror`. Screenshot: `docs/evidence/production-build/audit-trail-interaction.png`.
+- Limite: nem cada mutação e cada perfil possui caso E2E/falha isolado; os caminhos cobertos e exceções estão enumerados em `docs/AUDIT_COVERAGE_MATRIX.md`. Firefox está bloqueado antes da inicialização da aplicação no ambiente atual.

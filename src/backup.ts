@@ -1,6 +1,7 @@
 import { crmDb } from './database';
 import { initializeCampaignDatabase, initializeCoreDatabase, initializeCustomerSuccessDatabase, initializeOpportunityDatabase } from './database';
 import { initialDeals } from './demoSalesData';
+import type { AuditRecord, DomainEventRecord } from './governance';
 
 export const CRM_BACKUP_SCHEMA_VERSION = 1;
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
@@ -61,7 +62,7 @@ export async function parseCrmBackupFile(file: File): Promise<BackupPayload> {
   return validateCrmBackup(parsed);
 }
 
-export async function restoreCrmBackup(backup: BackupPayload): Promise<void> {
+export async function restoreCrmBackup(backup: BackupPayload, actor='Administrador TP CRM'): Promise<void> {
   const validated = validateCrmBackup(backup);
   const tables = crmDb.tables;
   await crmDb.transaction('rw', tables, async () => {
@@ -70,6 +71,10 @@ export async function restoreCrmBackup(backup: BackupPayload): Promise<void> {
       const records = validated.tables[table.name] as never[];
       if (records.length) await table.bulkAdd(records);
     }
+    const occurredAt=new Date().toISOString(),correlationId=crypto.randomUUID(),eventId=crypto.randomUUID();
+    const event:DomainEventRecord={id:eventId,type:'backup.restored',entity:'system',recordId:'crm-database',occurredAt,origin:'manual',actor,correlationId,payload:{schemaVersion:validated.schemaVersion,tableCount:tables.length}};
+    const audit:AuditRecord={id:crypto.randomUUID(),entity:'system',recordId:'crm-database',action:'backup.restored',occurredAt,actor,origin:'manual',result:'success',correlationId,changedFields:tables.map(table=>table.name),after:{schemaVersion:validated.schemaVersion,tableCount:tables.length},eventId};
+    await crmDb.domainEvents.add(event);await crmDb.auditLogs.add(audit);
   });
 }
 
@@ -85,6 +90,9 @@ export async function restoreOriginalDemoDatabase(): Promise<void> {
       await initializeOpportunityDatabase(initialDeals);
       await initializeCustomerSuccessDatabase();
       await initializeCampaignDatabase();
+      const occurredAt=new Date().toISOString(),correlationId=crypto.randomUUID(),eventId=crypto.randomUUID();
+      await crmDb.domainEvents.add({id:eventId,type:'demo.reset',entity:'system',recordId:'crm-database',occurredAt,origin:'manual',actor:'Administrador TP CRM',correlationId,payload:{scope:'TP CRM stores; previous history replaced'}});
+      await crmDb.auditLogs.add({id:crypto.randomUUID(),entity:'system',recordId:'crm-database',action:'demo.reset',occurredAt,actor:'Administrador TP CRM',origin:'manual',result:'success',correlationId,changedFields:['demo-data','domain-events','audit-logs','automation-runs','notifications'],after:{scope:'TP CRM stores; previous history replaced'},eventId});
     });
     localStorage.setItem('tpcrm-theme', 'light');
     localStorage.setItem('tpcrm-language', 'pt-BR');

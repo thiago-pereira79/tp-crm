@@ -36,3 +36,11 @@ Não existe autenticação ou autorização real; perfis e permissões são demo
 `demoGuides.ts` descreve seis jornadas locais em passos sem mutação automática. `DemoGuideModule.tsx` apresenta contexto do projeto e percursos; o estado do app mantém a jornada ativa enquanto a navegação passa por módulos existentes. A demonstração é explicativa e não simula operação em servidor.
 
 `restoreOriginalDemoDatabase` em `backup.ts` limpa somente as stores declaradas na instância Dexie `tp-crm-local`, recria os seeds existentes dentro de transação e redefine preferências namespaced de tema/locale. Chaves legadas que podem ser lidas durante seed são removidas temporariamente e restauradas se a operação falhar. Não apaga storage genérico do navegador nem encerra a sessão demonstrativa.
+
+## Auditoria transversal — sprint 01
+
+Mutação Core usa `persistCoreMutation` em `src/governance.ts`, que calcula deltas e grava cada registro, evento de domínio e auditoria na mesma transação Dexie. O caminho substitui os helpers antigos de `clear`/`bulkPut` para CRUD. Oportunidades também usam mutação por registro via `persistDomainMutation`; seu estado de UI só é atualizado após a transação confirmar. Demais operações aplicáveis reutilizam `persistDomainMutation` ou transação local com stores de evento e auditoria explicitamente incluídas.
+
+O hook `auditLogs.creating` adiciona `actorId` derivado da identidade demonstrativa e `profile` conhecido sem acrescentar store, índice ou versão; usuários não reconhecidos são marcados explicitamente. Operações automatizadas carregam `automationId` quando disponível. Backup restaurado preserva os logs importados e acrescenta seu próprio evento/audit na transação; reset limpa o histórico anterior explicitamente e grava `demo.reset` na transação do reset. Seed/migração e preferências/session ficam fora de auditoria de negócio. O log local é editável pelo visitante e não possui garantia de imutabilidade.
+
+Inventário de caminhos e exceções: [AUDIT_COVERAGE_MATRIX.md](AUDIT_COVERAGE_MATRIX.md). Teste transacional injeta falha ao gravar a auditoria de mutação Core e verifica rollback do registro e evento.

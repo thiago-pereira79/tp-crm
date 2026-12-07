@@ -104,3 +104,24 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - A suíte multi-browser completa permanece bloqueada pelo launch do Firefox do ambiente; não declarar Firefox validado. O build principal cresceu em relação ao checkpoint anterior (449,07 kB → 470,32 kB min; 130,72 kB → 135,92 kB gzip). Não foi feita otimização específica nesta etapa.
 - Commit local desta sessão: `fix: consolidate CRM integrations and business-hour SLA`; árvore limpa. Sem remoto, push ou publicação.
 - Pendente: cobertura BI e insights total, auditoria transversal completa, testes de acesso direto para todas as entidades, internacionalização pt-BR/en/es, temas, backup/restauração, configuração central completa, demo guiada, WCAG 2.2 AA, matriz de viewports, performance/Lighthouse e Firefox. A Fase 4 e Fase 5 não estão concluídas.
+
+## Sprint de encerramento 01 — auditoria transversal (6 de dezembro de 2026)
+
+### Implementação desta sessão
+
+- Copiado sem edição o anexo original disponível para `docs/MASTER_PROMPT.md`.
+- Inventariadas as escritas IndexedDB em código de aplicação; detalhes e exceções em `docs/AUDIT_COVERAGE_MATRIX.md`.
+- Core (leads, contatos, empresas, arquivamento e conversão) passou a persistir deltas por registro junto com evento e auditoria na mesma transação. Removidos os antigos helpers de substituição de store (`saveCoreDatabase`/`saveOpportunityDatabase`) sem auditoria.
+- Criação/mudança de etapa de oportunidade passou a ser por registro e transacional com evento/auditoria, sem `clear` e regravação integral para uma operação individual.
+- Customer Success: criação/atualização de contrato, pedido, pesquisa, onboarding, interação/última interação e tarefa de retenção passou pelo serviço de mutação auditada.
+- Backup restaurado inclui trilha `backup.restored` na transação de substituição. O reset registra `demo.reset` na mesma transação do seed e documenta a substituição do histórico.
+- Novos registros de auditoria recebem identificador derivado do usuário demonstrativo e perfil conhecido inferido por hook Dexie. A interface de detalhe mostra esses metadados; filtros cobrem entidade, usuário, ação, origem e período.
+- O schema continua v6; metadados opcionais de ator/perfil não exigem índice ou migração.
+
+### Estado de validação
+
+- Typecheck, lint, Vitest e build passaram antes da última pequena ampliação dos metadados de auditoria; resultado pós-alterações está em validação e será registrado no QA Report.
+- Chromium isolado: 19/19 aprovados. Suíte completa: Chromium e smoke WebKit desktop/Chromium mobile emulado aprovados; Firefox falhou antes da aplicação com `Could not find profile folder`.
+- Preview de produção: interação criou lead, abriu detalhe da auditoria, conferiu snapshot, recarregou e encontrou o lead persistido; zero `pageerror`. Screenshot em `docs/evidence/production-build/audit-trail-interaction.png`.
+- Validação final: typecheck, lint, Vitest 31/31, Chromium isolado 19/19, build e npm audit passaram. Suíte completa: 21 aprovados; Firefox falha antes de iniciar a aplicação (`Could not find profile folder`). Preview de produção confirmou criação, snapshot/ator, navegação e persistência após reload.
+- Status desta responsabilidade: **Implementado, aguardando validação comportamental exaustiva**. Ainda faltam testes específicos para todas as mutações/perfis e fault injection em cada caminho de backup/reset. A auditoria é local/demonstrativa, não imutável. Fases 4 e 5 não estão concluídas.

@@ -1,9 +1,10 @@
 import { crmDb } from './database';
 import type { Table } from 'dexie';
+import type { CoreData } from './core';
 
 export type EventOrigin='manual'|'automated'|'system';
 export type DomainEventRecord={id:string;type:string;entity:string;recordId:string;occurredAt:string;origin:EventOrigin;actor:string;correlationId:string;payload:Record<string,unknown>;processedAt?:string;depth?:number};
-export type AuditRecord={id:string;entity:string;recordId:string;action:string;occurredAt:string;actor:string;origin:EventOrigin;result:'success'|'failure';correlationId:string;changedFields:string[];before?:Record<string,unknown>;after?:Record<string,unknown>;eventId?:string;error?:string};
+export type AuditRecord={id:string;entity:string;recordId:string;action:string;occurredAt:string;actor:string;actorId?:string;profile?:string;automationId?:string;origin:EventOrigin;result:'success'|'failure';correlationId:string;changedFields:string[];before?:Record<string,unknown>;after?:Record<string,unknown>;eventId?:string;error?:string};
 export type NotificationCategory='Comercial'|'Customer Success'|'Atendimento'|'SLA'|'Atividades'|'Automações'|'Qualidade de dados'|'Sistema';
 export type NotificationRecord={id:string;dedupeKey:string;title:string;message:string;category:NotificationCategory;priority:'Baixa'|'Normal'|'Alta';status:'Não lida'|'Lida';createdAt:string;relatedEntity?:string;relatedId?:string;recipient?:string;eventId?:string};
 export type RuleCondition={field:string;operator:'equals'|'notEquals'|'contains'|'greaterThan'|'lessThan'|'exists';value?:string|number|boolean};
@@ -16,15 +17,41 @@ function safeSnapshot(value:Record<string,unknown>|undefined):Record<string,unkn
  if(!value)return undefined;
  return Object.fromEntries(Object.entries(value).filter(([key])=>!sensitiveKey.test(key)).map(([key,item])=>[key,item&&typeof item==='object'&&!Array.isArray(item)?safeSnapshot(item as Record<string,unknown>):item]));
 }
-export type NewDomainEvent=Omit<DomainEventRecord,'id'|'occurredAt'|'correlationId'|'payload'|'depth'|'processedAt'>&{id?:string;occurredAt?:string;correlationId?:string;payload?:Record<string,unknown>;before?:Record<string,unknown>;after?:Record<string,unknown>;changedFields?:string[];result?:'success'|'failure';error?:string;depth?:number};
+export type NewDomainEvent=Omit<DomainEventRecord,'id'|'occurredAt'|'correlationId'|'payload'|'depth'|'processedAt'>&{id?:string;occurredAt?:string;correlationId?:string;payload?:Record<string,unknown>;before?:Record<string,unknown>;after?:Record<string,unknown>;changedFields?:string[];result?:'success'|'failure';error?:string;depth?:number;automationId?:string};
 /** Atomically applies a local mutation and persists its corresponding domain event and audit record. */
 export async function persistDomainMutation<T>(input:NewDomainEvent,tables:Table[],mutation:()=>Promise<T>):Promise<{event:DomainEventRecord;result:T}>{
  const occurredAt=input.occurredAt??new Date().toISOString();
  const event:DomainEventRecord={id:input.id??id(),type:input.type,entity:input.entity,recordId:input.recordId,occurredAt,origin:input.origin,actor:input.actor,correlationId:input.correlationId??id(),payload:safeSnapshot(input.payload)??{},depth:input.depth??0};
- const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
+ const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,automationId:input.automationId,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
  const result=await crmDb.transaction('rw',[...tables,crmDb.domainEvents,crmDb.auditLogs],async()=>{const value=await mutation();await crmDb.domainEvents.add(event);await crmDb.auditLogs.add(audit);return value});
  return {event,result};
 }
+/** Persists core CRUD/conversion and its per-record audit/event entries as one IndexedDB transaction. */
+export async function persistCoreMutation(before:CoreData,after:CoreData,actor:string):Promise<DomainEventRecord[]>{
+ const collections=[['leads','lead'],['contacts','contact'],['companies','company']] as const;
+ const events:DomainEventRecord[]=[];
+ await crmDb.transaction('rw',[crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.domainEvents,crmDb.auditLogs],async()=>{
+  for(const [collection,entity] of collections){
+   const table=collection==='leads'?crmDb.leads:collection==='contacts'?crmDb.contacts:crmDb.companies;
+   const oldRows=before[collection] as Array<Record<string,unknown>&{id:string}>;
+   const newRows=after[collection] as Array<Record<string,unknown>&{id:string}>;
+   const oldById=new Map(oldRows.map(row=>[row.id,row])),newById=new Map(newRows.map(row=>[row.id,row]));
+   for(const id of new Set([...oldById.keys(),...newById.keys()])){
+    const old=oldById.get(id),next=newById.get(id);
+    const changed=old&&next?Object.keys({...old,...next}).filter(key=>JSON.stringify(old[key])!==JSON.stringify(next[key])):Object.keys((next??old)!);
+    if(old&&next&&!changed.length)continue;
+    const occurredAt=new Date().toISOString(),correlationId=crypto.randomUUID(),eventId=crypto.randomUUID();
+    const action=!old?'created':!next?'deleted':next.archived&&!old.archived?'archived':collection==='leads'&&old.stage!=='Convertido'&&next.stage==='Convertido'?'converted':collection==='leads'&&old.stage!=='Qualificado'&&next.stage==='Qualificado'?'qualified':'updated';
+    const event:DomainEventRecord={id:eventId,type:`${entity}.${action}`,entity,recordId:id,occurredAt,origin:'manual',actor,correlationId,payload:next?{...next,id,name:next.name,company:next.company,owner:next.owner}: {id,name:old?.name,owner:old?.owner}};
+    const audit:AuditRecord={id:idForAudit(),entity,recordId:id,action:event.type,occurredAt,actor,origin:'manual',result:'success',correlationId,changedFields:changed,before:old,after:next,eventId};
+    if(next)await table.put(next as never);else await table.delete(id as never);
+    await crmDb.domainEvents.add(event);await crmDb.auditLogs.add(audit);events.push(event);
+   }
+  }
+ });
+ return events;
+}
+const idForAudit=()=>crypto.randomUUID();
 /** Persists an event and audit entry together after an already-successful mutation. */
 export async function recordDomainEvent(input:NewDomainEvent):Promise<DomainEventRecord>{
  return (await persistDomainMutation(input,[],async()=>undefined)).event;
@@ -32,7 +59,7 @@ export async function recordDomainEvent(input:NewDomainEvent):Promise<DomainEven
 export async function dispatchDomainEventOnce(input:NewDomainEvent,key:string):Promise<DomainEventRecord|undefined>{
  const occurredAt=input.occurredAt??new Date().toISOString();
  const event:DomainEventRecord={id:input.id??id(),type:input.type,entity:input.entity,recordId:input.recordId,occurredAt,origin:input.origin,actor:input.actor,correlationId:input.correlationId??id(),payload:safeSnapshot(input.payload)??{},depth:input.depth??0};
- const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
+ const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,automationId:input.automationId,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
  const metadataKey=`event-once:${key}`;
  return crmDb.transaction('rw',crmDb.domainEvents,crmDb.auditLogs,crmDb.metadata,async()=>{
   if(await crmDb.metadata.get(metadataKey))return undefined;

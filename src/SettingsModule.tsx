@@ -27,7 +27,7 @@ export default function SettingsModule({ profile, theme, language, onTheme, onLa
   const confirmRestore = async () => {
     if (!backup || !window.confirm('Restaurar este backup substituirá todos os dados locais do TP CRM neste navegador. Deseja continuar?')) return;
     setBusy(true); setError('');
-    try { await restoreCrmBackup(backup); setBackup(null); setFileName(''); onNotify('Backup restaurado com sucesso.'); window.setTimeout(()=>window.location.reload(),600); }
+    try { await restoreCrmBackup(backup, profile); setBackup(null); setFileName(''); onNotify('Backup restaurado com sucesso.'); window.setTimeout(()=>window.location.reload(),600); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Falha ao restaurar. A transação foi revertida.'); }
     finally { setBusy(false); }
   };

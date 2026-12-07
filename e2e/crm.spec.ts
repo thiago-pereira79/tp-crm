@@ -245,12 +245,19 @@ test('cria oportunidade, move no pipeline e atualiza receita do dashboard', asyn
   await page.getByLabel('Valor estimado (R$)').fill('12500');
   await page.getByRole('button', { name: 'Criar oportunidade' }).click();
   await page.getByRole('button', { name: 'Pipeline', exact: true }).click();
+  await page.getByLabel('Mover E2E Tecnologia').selectOption('Proposta');
+  await page.getByRole('button',{name:'Atividades',exact:true}).click();
+  await expect(page.getByText('Acompanhar proposta: E2E Tecnologia')).toBeVisible();
+  await page.getByRole('button',{name:'Visão geral',exact:true}).click();
+  await page.getByRole('button',{name:'Pipeline',exact:true}).click();
   await page.getByLabel('Mover E2E Tecnologia').selectOption('Ganha');
+  await page.getByRole('button',{name:'Atividades',exact:true}).click();
+  await expect(page.getByText('Iniciar onboarding: E2E Tecnologia')).toBeVisible();
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
   const wonAudit=page.getByRole('row').filter({hasText:'opportunity.won'});
   await expect(wonAudit).toContainText('Mariana Costa');
   await wonAudit.getByRole('button',{name:'Detalhes'}).click();
-  await expect(page.locator('.governance-detail')).toContainText('Prospecção');
+  await expect(page.locator('.governance-detail')).toContainText('Proposta');
   await expect(page.locator('.governance-detail')).toContainText('Ganha');
   await page.getByRole('button',{name:'Fechar'}).click();
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click();
@@ -493,6 +500,41 @@ test('Lead criado dispara tarefa, auditoria e notificação sem duplicar ao reca
   await page.getByRole('button',{name:'Auditoria',exact:true}).click();
   await expect(page.getByRole('cell',{name:'automation.rule-updated'})).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('workflow configurável valida condições, simula sem gravar e executa manualmente',async({page})=>{
+  await enterDemo(page,'Administrador',true);
+  await page.getByRole('button',{name:'Leads',exact:true}).click();
+  await page.getByRole('button',{name:'Novo registro'}).click();
+  await page.getByLabel('Nome').fill('Lead E2E Workflows');
+  await page.getByRole('textbox',{name:'Empresa',exact:true}).fill('Empresa Workflow');
+  await page.getByLabel('E-mail').fill('workflow@e2e.example');
+  await page.getByLabel('Origem').fill('Teste');
+  await page.getByLabel('Responsável').fill('Mariana Costa');
+  await page.getByRole('button',{name:'Salvar'}).click();
+  await page.getByRole('button',{name:'Automações',exact:true}).click();
+  await page.getByRole('button',{name:'Nova regra'}).click();
+  await page.getByLabel('Nome',{exact:true}).fill('Workflow E2E com filtro');
+  await page.getByLabel('Gatilho').selectOption('lead.created');
+  await page.getByRole('button',{name:'+ Condição'}).click();
+  await page.getByLabel('Campo da condição 1').selectOption('name');
+  await page.getByLabel('Operador da condição 1').selectOption('contains');
+  await page.getByLabel('Valor da condição 1').fill('E2E Workflows');
+  await page.getByLabel('Regra ativa').check();
+  await page.getByRole('button',{name:'Salvar regra'}).click();
+  await expect(page.getByText(/Lead criado; se Nome contém E2E Workflows/)).toBeVisible();
+  await page.getByLabel('Regra para simulação').selectOption({label:'Workflow E2E com filtro'});
+  const matchingEvent=page.locator('[aria-label="Evento para simulação"] option').filter({hasText:'lead.created ·'}).last();
+  const eventId=await matchingEvent.getAttribute('value');expect(eventId).toBeTruthy();
+  await page.getByLabel('Evento para simulação').selectOption(eventId!);
+  await page.getByRole('button',{name:'Simular sem efeitos'}).click();
+  await expect(page.getByText('Simulação sem gravações de negócio.')).toBeVisible();
+  await expect(page.getByText(/Criar tarefa\/follow-up/)).toBeVisible();
+  await page.getByRole('button',{name:'Executar regra'}).click();
+  await expect(page.getByText('Automação executada: 1 ação(ões)')).toBeVisible();
+  await expect(page.getByText('Novo follow-up: Lead E2E Workflows')).toBeVisible();
+  await page.reload();await page.getByRole('button',{name:'Automações',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'success'}).first()).toBeVisible();
 });
 
 test('importação CSV valida, ignora duplicado e persiste auditoria',async({page})=>{

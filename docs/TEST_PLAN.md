@@ -2,6 +2,15 @@
 
 ## Executados nesta etapa
 
+### Sprint 02 — automações e workflows (7 dez 2026)
+
+- Vitest: 103/103 passaram. Abrange condições tipadas (texto, número, data e presença), AND/OR, validação de configuração, simulação sem escrita, seis ações implementadas com falha controlada, snapshots, idempotência, profundidade máxima e sinais temporais.
+- Playwright Chromium: 22/22 aprovados na execução isolada; a regressão completa também passou os 22 casos Chromium.
+- Suíte completa Playwright: 24 aprovados de 25; um teste Firefox falhou antes da página abrir (`Could not find profile folder`). WebKit desktop e Chromium mobile emulado passaram smoke, sem equivaler a paridade funcional.
+- Teste isolado corrigido: pipeline agora espera o snapshot real `Proposta` → `Ganha` na auditoria e passou após a correção da expectativa do teste.
+- Preview de produção: fluxo de login, criação de lead e workflow, configuração de condição, simulação, execução, atividade resultante, reload e histórico persistido passou sem `pageerror`.
+- A suíte não é uma permutação individual de todo gatilho, ação e perfil. Firefox continua bloqueado antes de iniciar a aplicação; WebKit desktop e Chromium mobile são smoke tests.
+
 - Vitest (23): domínio de leads/conversão e persistência; Customer Success/Health Score/churn; SLA; Lead Score; campanhas; RFM/ABC/segmentos; CSV escaping/import parsing; qualidade; merge/transações; migrações v4/v5; sanitização de auditoria; simulação sem mutação; idempotência e eventos temporais.
 - Playwright Chromium (12): perfis/permissões; busca global por teclado com acentos e filtro de perfil; relatório com domínio/período/exportação; conversão/persistência; oportunidades/dashboard; ticket/SLA; Customer 360; campanha/scoring/conversão; segmentos/RFM/ABC; lead quente→atividade/notificação→reload→auditoria; CSV import e dedupe; merge e trilha.
 - Build de produção e compatibilidade de `base: './'`.

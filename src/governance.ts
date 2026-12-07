@@ -8,8 +8,8 @@ export type DomainEventRecord={id:string;type:string;entity:string;recordId:stri
 export type AuditRecord={id:string;entity:string;recordId:string;action:string;occurredAt:string;actor:string;actorId?:string;profile?:string;automationId?:string;origin:EventOrigin;result:'success'|'failure';correlationId:string;changedFields:string[];before?:Record<string,unknown>;after?:Record<string,unknown>;eventId?:string;error?:string};
 export type NotificationCategory='Comercial'|'Customer Success'|'Atendimento'|'SLA'|'Atividades'|'Automações'|'Qualidade de dados'|'Sistema';
 export type NotificationRecord={id:string;dedupeKey:string;title:string;message:string;category:NotificationCategory;priority:'Baixa'|'Normal'|'Alta';status:'Não lida'|'Lida';createdAt:string;relatedEntity?:string;relatedId?:string;recipient?:string;eventId?:string};
-export type RuleCondition={field:string;operator:'equals'|'notEquals'|'contains'|'greaterThan'|'lessThan'|'exists';value?:string|number|boolean};
-export type RuleAction={type:'CreateActivity'|'CreateNotification'|'AddTag'|'AssignOwner'|'Escalate';title:string;message?:string;owner?:string;tag?:string};
+export type RuleCondition={field:string;operator:'equals'|'notEquals'|'contains'|'notContains'|'greaterThan'|'lessThan'|'greaterOrEqual'|'lessOrEqual'|'exists'|'notExists';value?:string|number|boolean};
+export type RuleAction={type:'CreateActivity'|'CreateNotification'|'AddTag'|'AssignOwner'|'Escalate'|'UpdateField';title:string;message?:string;owner?:string;tag?:string;field?:string;value?:string};
 export type AutomationRule={id:string;name:string;description:string;trigger:string;logic:'AND'|'OR';conditions:RuleCondition[];actions:RuleAction[];active:boolean;archived:boolean;updatedAt:string;builtIn?:boolean;maxRunsPerDay?:number};
 export type AutomationRun={id:string;ruleId:string;eventId:string;startedAt:string;finishedAt:string;status:'success'|'skipped'|'failure'|'simulated';reason?:string;actionsApplied:number;correlationId:string};
 const id=()=>crypto.randomUUID();

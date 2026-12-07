@@ -1,5 +1,13 @@
 # Changelog
 
+## Sprint 02 — automações e workflows — 2026-12-07
+
+- Adicionados campos e operadores tipados por gatilho, incluindo comparações de texto, valores numéricos, datas e campos vazios/preenchidos, com combinação AND/OR e validação de regras.
+- Conectados eventos reais de mudança de Lead Score/classificação, atividades relacionadas e Health Score; estagnação de oportunidades considera a última movimentação efetiva.
+- A interface de workflow apresenta resumo, alvo e autorização na simulação, e permite executar manualmente com o ator ativo. Simulação permanece sem efeitos em dados de negócio.
+- Adicionada ação controlada de atualização de campo e validação das ações existentes; avaliação temporal usa principal local limitado na abertura e durante o uso do aplicativo.
+- Evidências de teste e limitações atuais estão em `docs/QA_REPORT.md` e `docs/TEST_PLAN.md`; Firefox continua bloqueado no launch e as rotinas temporais não executam com o navegador fechado.
+
 ## Documentação e licenciamento — 2026-12-07
 
 - Revisado o README em português do Brasil com módulos e limitações alinhados aos registros do projeto.

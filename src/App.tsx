@@ -60,7 +60,7 @@ export default function App() {
   const campaignRecords=useLiveQuery(()=>crmDb.campaigns.toArray(),[],[])??[];
   const unreadNotifications=useLiveQuery(()=>crmDb.notifications.where('status').equals('Não lida').count(),[],0)??0;
   const activeLeadsCount=(coreLeads??[]).filter(lead=>lead.stage!=='Convertido'&&!lead.archived).length;
-  useEffect(()=>{let active=true;void (async()=>{try{const [,next]=await Promise.all([initializeCoreDatabase(),initializeOpportunityDatabase(initialDeals)]);if(!active)return;setDeals(next);await Promise.all([initializeCustomerSuccessDatabase(),initializeCampaignDatabase()]);await evaluateTemporalEvents(roleNames[profile])}catch{notify('Não foi possível inicializar os dados locais')}})();return()=>{active=false}},[]);
+  useEffect(()=>{let active=true;let temporalTimer:number|undefined;void (async()=>{try{const [,next]=await Promise.all([initializeCoreDatabase(),initializeOpportunityDatabase(initialDeals)]);if(!active)return;setDeals(next);await Promise.all([initializeCustomerSuccessDatabase(),initializeCampaignDatabase()]);await evaluateTemporalEvents();if(!active)return;temporalTimer=window.setInterval(()=>{void evaluateTemporalEvents().catch(()=>notify('Não foi possível avaliar as automações temporais locais'))},60_000)}catch{notify('Não foi possível inicializar os dados locais')}})();return()=>{active=false;if(temporalTimer!==undefined)window.clearInterval(temporalTimer)}},[]);
   const [query, setQuery] = useState('');
   const [stageFilter,setStageFilter]=useState('Todas');
   const [modal, setModal] = useState(false);

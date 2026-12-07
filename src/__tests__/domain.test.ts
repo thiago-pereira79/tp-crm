@@ -13,7 +13,8 @@ import type { SavedSegment } from '../intelligence';
 import { buildCsv, escapeCsvCell } from '../csv';
 import { recordDomainEvent, type AutomationRule } from '../governance';
 import { persistCoreMutation } from '../governance';
-import { executeAutomationsForEvent, simulateRule } from '../automationEngine';
+import { executeAutomationsForEvent, evaluateLeadScoreAfterActivityChange, matchesConditions, simulateRule } from '../automationEngine';
+import { validateRuleConfiguration } from '../automationRules';
 import { evaluateTemporalEvents } from '../automationEngine';
 import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
 import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
@@ -235,14 +236,14 @@ describe('remaining merge and automation failure variants',()=>{
   const audit=(await crmDb.auditLogs.toArray()).find(row=>row.action==='records.merged');expect(audit).toMatchObject({entity:kind,actor:'Camila Nunes',profile:'Analista de CRM',origin:'manual',result:'success',before:{secondary:expect.any(Object)},after:{name:expect.any(String)}});expect(await crmDb.domainEvents.where('type').equals('records.merged').count()).toBe(1);await crmDb.delete();
  });
  it.each([
-  ['CreateActivity','activity'],['CreateNotification','notification'],['AddTag','lead'],['AssignOwner','lead'],['Escalate','notification'],
+  ['CreateActivity','activity'],['CreateNotification','notification'],['AddTag','lead'],['AssignOwner','lead'],['Escalate','notification'],['UpdateField','lead'],
  ] as const)('records a failed %s action without partial business success',async(actionType,target)=>{
   await crmDb.delete();await crmDb.open();const lead={id:'action-lead',name:'Action Lead',company:'Acme',email:'a@example.test',source:'Site',stage:'Novo' as const,owner:'Rafael Lima',tags:[]};await crmDb.leads.add(lead);
-  const action={type:actionType,title:'Action {{name}}',message:'Controlled failure',owner:'Mariana Costa',tag:'qualified'} as AutomationRule['actions'][number];const rule:AutomationRule={id:`fail-${actionType}`,name:'Fault',description:'',trigger:`fault.${actionType}`,logic:'AND',conditions:[],actions:[action],active:true,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};await crmDb.automationRules.add(rule);
+  const action={type:actionType,title:'Action {{name}}',message:'Controlled failure',owner:'Mariana Costa',tag:'qualified',field:actionType==='UpdateField'?'segment':undefined,value:'Serviços'} as AutomationRule['actions'][number];const rule:AutomationRule={id:`fail-${actionType}`,name:'Fault',description:'',trigger:'lead.qualified',logic:'AND',conditions:[],actions:[action],active:true,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};await crmDb.automationRules.add(rule);
   const event=await recordDomainEvent({type:rule.trigger,entity:'lead',recordId:lead.id,actor:'Mariana Costa',origin:'manual',payload:{...lead,id:lead.id,name:lead.name,owner:lead.owner}});
-  const table=target==='activity'?crmDb.activities:target==='notification'?crmDb.notifications:crmDb.leads;const method=actionType==='AddTag'||actionType==='AssignOwner'?'update':'add';const spy=vi.spyOn(table,method as 'add').mockRejectedValueOnce(new Error(`${actionType} injected failure`));
+  const table=target==='activity'?crmDb.activities:target==='notification'?crmDb.notifications:crmDb.leads;const method=actionType==='AddTag'||actionType==='AssignOwner'||actionType==='UpdateField'?'update':'add';const spy=vi.spyOn(table,method as 'add').mockRejectedValueOnce(new Error(`${actionType} injected failure`));
   const runs=await executeAutomationsForEvent(event,[rule.id]);expect(runs[0]).toMatchObject({status:'failure',actionsApplied:0,reason:`${actionType} injected failure`});expect(await crmDb.domainEvents.where('type').equals('automation.executed').count()).toBe(0);expect(await crmDb.domainEvents.where('type').equals('automation.failed').count()).toBe(1);expect(await crmDb.auditLogs.where('action').equals('automation.executed').count()).toBe(0);expect(await crmDb.auditLogs.where('action').equals('automation.failed').count()).toBe(1);
-  if(actionType==='CreateActivity')expect(await crmDb.activities.count()).toBe(0);if(actionType==='CreateNotification'||actionType==='Escalate')expect(await crmDb.notifications.count()).toBe(0);if(actionType==='AddTag')expect((await crmDb.leads.get(lead.id))?.tags).toEqual([]);if(actionType==='AssignOwner')expect((await crmDb.leads.get(lead.id))?.owner).toBe('Rafael Lima');spy.mockRestore();await crmDb.delete();
+  if(actionType==='CreateActivity')expect(await crmDb.activities.count()).toBe(0);if(actionType==='CreateNotification'||actionType==='Escalate')expect(await crmDb.notifications.count()).toBe(0);if(actionType==='AddTag')expect((await crmDb.leads.get(lead.id))?.tags).toEqual([]);if(actionType==='AssignOwner')expect((await crmDb.leads.get(lead.id))?.owner).toBe('Rafael Lima');if(actionType==='UpdateField')expect((await crmDb.leads.get(lead.id))?.segment).toBeUndefined();spy.mockRestore();await crmDb.delete();
  });
 });
 
@@ -487,11 +488,73 @@ describe('customer intelligence and safe CSV',()=>{
 });
 
 describe('domain events, audit, and workflow engine',()=>{
+ it('evaluates typed AND/OR operators without executing user expressions and rejects invalid workflow configuration',()=>{
+  const payload={score:80,status:'Proposta',renewalDate:'2026-12-20T12:00:00.000Z',owner:'Ana Ribeiro'};
+  expect(matchesConditions({logic:'AND',conditions:[{field:'score',operator:'greaterOrEqual',value:80},{field:'status',operator:'notContains',value:'Perdida'},{field:'owner',operator:'exists'}]},payload)).toBe(true);
+  expect(matchesConditions({logic:'AND',conditions:[{field:'status',operator:'equals',value:'Proposta'},{field:'status',operator:'notEquals',value:'Perdida'},{field:'status',operator:'contains',value:'pro'}]},payload)).toBe(true);
+  expect(matchesConditions({logic:'OR',conditions:[{field:'score',operator:'lessThan',value:20},{field:'renewalDate',operator:'lessOrEqual',value:'2026-12-20'}]},payload)).toBe(true);
+  expect(matchesConditions({logic:'AND',conditions:[{field:'missing.path',operator:'notExists'}]},payload)).toBe(true);
+  expect(matchesConditions({logic:'AND',conditions:[{field:'score',operator:'greaterThan',value:'not-a-number'}]},payload)).toBe(false);
+  const invalid={id:'invalid-rule',name:'',description:'',trigger:'not-a-trigger',logic:'AND' as const,conditions:[{field:'password',operator:'contains' as const,value:'x'}],actions:[{type:'UpdateField' as const,title:'',field:'role',value:'admin'}],active:true,archived:false,updatedAt:''};
+  expect(validateRuleConfiguration(invalid).join(' ')).toContain('gatilho disponível');
+  expect(validateRuleConfiguration(invalid).join(' ')).toContain('campo incompatível');
+  expect(validateRuleConfiguration(invalid).join(' ')).toContain('campo não permitido');
+  const blankNumber={id:'blank-number',name:'Valor',trigger:'lead.created',conditions:[{field:'score',operator:'greaterThan' as const,value:''}],actions:[{type:'CreateActivity' as const,title:'Follow-up'}]};
+  expect(validateRuleConfiguration(blankNumber).join(' ')).toContain('número válido');
+ });
+ it('updates only an allowlisted field with snapshots, one audit and idempotent event execution',async()=>{
+  await crmDb.delete();await crmDb.open();
+  await crmDb.leads.add({id:'field-lead',name:'Campo',company:'Acme',email:'field@example.test',source:'Site',stage:'Qualificado',owner:'Mariana Costa',segment:'Serviços'});
+  const rule:AutomationRule={id:'workflow-field',name:'Atualizar segmento',description:'',trigger:'lead.qualified',logic:'AND',conditions:[],actions:[{type:'UpdateField',title:'Atualizar segmento',field:'segment',value:'Tecnologia'}],active:true,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};
+  await crmDb.automationRules.add(rule);
+  const event=await recordDomainEvent({type:'lead.qualified',entity:'lead',recordId:'field-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'field-lead',name:'Campo',score:80}});
+  expect(simulateRule(rule,event,'Mariana Costa').actions[0]).toMatchObject({allowed:true,target:'lead:field-lead'});
+  const result=await executeAutomationsForEvent(event,[rule.id],'Mariana Costa');await executeAutomationsForEvent(event,[rule.id],'Mariana Costa');
+  expect(result[0]).toMatchObject({status:'success',actionsApplied:1});expect((await crmDb.leads.get('field-lead'))?.segment).toBe('Tecnologia');
+  const actionAudit=(await crmDb.auditLogs.toArray()).find(item=>item.automationId===rule.id&&item.action==='automation.action-applied');expect(actionAudit).toMatchObject({changedFields:['segment'],before:{segment:'Serviços'},after:{segment:'Tecnologia'},actor:'Mariana Costa',origin:'automated',result:'success'});
+  expect(await crmDb.domainEvents.where('type').equals('automation.action-applied').count()).toBe(1);expect(await crmDb.automationRuns.where('[ruleId+eventId]').equals([rule.id,event.id]).count()).toBe(1);
+  await crmDb.delete();
+ });
+ it('emits Lead Score transition when a linked activity changes engagement',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.leads.add({id:'score-activity-lead',name:'Engagement',company:'Acme',email:'engagement@example.test',source:'Site',stage:'Novo',owner:'Mariana Costa'});
+  const before=await crmDb.activities.toArray();await crmDb.activities.add({id:'score-activity',title:'Follow-up',kind:'Ligação',dueAt:new Date().toISOString().slice(0,10),related:'Acme',leadId:'score-activity-lead',owner:'Mariana Costa',status:'Pendente'});
+  await evaluateLeadScoreAfterActivityChange('score-activity-lead',before,'Mariana Costa');
+  const event=(await crmDb.domainEvents.where('type').equals('lead.score-changed').first())!;expect(event).toMatchObject({entity:'lead',recordId:'score-activity-lead',actor:'Mariana Costa',origin:'system',payload:{score:expect.any(Number)}});
+  const audit=(await crmDb.auditLogs.toArray()).find(item=>item.eventId===event.id);expect(audit).toMatchObject({before:{score:expect.any(Number)},after:{score:expect.any(Number)},changedFields:['score','classification']});
+  await crmDb.delete();
+ });
+ it.each([
+  ['CreateActivity',{type:'CreateActivity',title:'Acompanhar {{name}}',owner:'{{owner}}'},'activity'],
+  ['CreateNotification',{type:'CreateNotification',title:'Alerta {{name}}',message:'Mensagem'},'notification'],
+  ['AddTag',{type:'AddTag',title:'Adicionar tag',tag:'prioritário'},'tag'],
+  ['AssignOwner',{type:'AssignOwner',title:'Atribuir responsável',owner:'Camila Nunes'},'owner'],
+  ['UpdateField',{type:'UpdateField',title:'Atualizar campo',field:'segment',value:'Tecnologia'},'field'],
+  ['Escalate',{type:'Escalate',title:'Escalonar {{name}}',message:'Escalonamento'},'escalation'],
+ ] as const)('applies the configured %s action once with an audit trail',async(_kind,action,effect)=>{
+  await crmDb.delete();await crmDb.open();await crmDb.leads.add({id:'action-success-lead',name:'Ação',company:'Acme',email:'action@example.test',source:'Site',stage:'Qualificado',owner:'Ana Ribeiro',segment:'Serviços'});
+  const rule:AutomationRule={id:`action-success-${_kind}`,name:'Ação válida',description:'',trigger:'lead.qualified',logic:'AND',conditions:[],actions:[action],active:true,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};
+  await crmDb.automationRules.add(rule);const event=await recordDomainEvent({type:'lead.qualified',entity:'lead',recordId:'action-success-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'action-success-lead',name:'Ação',owner:'Ana Ribeiro',company:'Acme',companyId:'company-action'}});
+  const runs=await executeAutomationsForEvent(event,[rule.id],'Mariana Costa');await executeAutomationsForEvent(event,[rule.id],'Mariana Costa');expect(runs[0]).toMatchObject({status:'success',actionsApplied:1});
+  if(effect==='activity')expect(await crmDb.activities.where('id').equals(`automation:${rule.id}:${event.id}:0`).count()).toBe(1);
+  if(effect==='notification'||effect==='escalation')expect(await crmDb.notifications.where('relatedId').equals('action-success-lead').count()).toBe(1);
+  if(effect==='tag')expect((await crmDb.leads.get('action-success-lead'))?.tags).toContain('prioritário');
+  if(effect==='owner')expect((await crmDb.leads.get('action-success-lead'))?.owner).toBe('Camila Nunes');
+  if(effect==='field')expect((await crmDb.leads.get('action-success-lead'))?.segment).toBe('Tecnologia');
+  expect((await crmDb.domainEvents.where('type').equals('automation.action-applied').count())).toBe(1);
+  await crmDb.delete();
+ });
+ it('does not execute inactive workflows or events at the maximum loop depth',async()=>{
+  await crmDb.delete();await crmDb.open();const rule:AutomationRule={id:'disabled-workflow',name:'Desativada',description:'',trigger:'lead.qualified',logic:'AND',conditions:[],actions:[{type:'CreateActivity',title:'Tarefa {{name}}'}],active:false,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};await crmDb.automationRules.add(rule);
+  const event=await recordDomainEvent({type:'lead.qualified',entity:'lead',recordId:'loop-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'loop-lead',name:'Loop',owner:'Mariana Costa'}});
+  expect(await executeAutomationsForEvent(event,[rule.id],'Mariana Costa')).toEqual([]);expect(await crmDb.activities.count()).toBe(0);
+  const active={...rule,active:true};await crmDb.automationRules.put(active);const deep={...event,depth:3};expect(simulateRule(active,deep,'Mariana Costa').matches).toBe(false);expect(await executeAutomationsForEvent(deep)).toEqual([]);expect(await crmDb.activities.count()).toBe(0);
+  await crmDb.delete();
+ });
  it('persists sanitized audit data, simulates without side effects, and executes a rule idempotently',async()=>{
   await crmDb.delete();await crmDb.open();
-  const rule:AutomationRule={id:'workflow-test',name:'Teste',description:'',trigger:'test.custom',logic:'AND',conditions:[{field:'score',operator:'greaterThan',value:70}],actions:[{type:'CreateActivity',title:'Primeiro contato: {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
+  const rule:AutomationRule={id:'workflow-test',name:'Teste',description:'',trigger:'lead.qualified',logic:'AND',conditions:[{field:'score',operator:'greaterThan',value:70}],actions:[{type:'CreateActivity',title:'Primeiro contato: {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
   await crmDb.automationRules.add(rule);
-  const event=await recordDomainEvent({type:'test.custom',entity:'lead',recordId:'lead-test',actor:'Mariana Costa',origin:'manual',payload:{id:'lead-test',name:'Lead Teste',owner:'Mariana Costa',score:85,password:'never-log'},after:{name:'Lead Teste',apiToken:'never-log'}});
+  const event=await recordDomainEvent({type:'lead.qualified',entity:'lead',recordId:'lead-test',actor:'Mariana Costa',origin:'manual',payload:{id:'lead-test',name:'Lead Teste',owner:'Mariana Costa',score:85,password:'never-log'},after:{name:'Lead Teste',apiToken:'never-log'}});
   expect((await crmDb.auditLogs.toArray())[0].after).toEqual({name:'Lead Teste'});
   expect(simulateRule(rule,event)).toMatchObject({matches:true,actions:[{title:'Primeiro contato: Lead Teste'}]});
   expect(await crmDb.activities.count()).toBe(0);
@@ -504,9 +567,9 @@ describe('domain events, audit, and workflow engine',()=>{
  });
  it('reverte ações de uma automação em falha e registra somente execução de falha',async()=>{
   await crmDb.delete();await crmDb.open();
-  const rule:AutomationRule={id:'workflow-rollback',name:'Rollback',description:'',trigger:'test.failure',logic:'AND',conditions:[],actions:[{type:'CreateActivity',title:'Tarefa {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
+  const rule:AutomationRule={id:'workflow-rollback',name:'Rollback',description:'',trigger:'lead.qualified',logic:'AND',conditions:[],actions:[{type:'CreateActivity',title:'Tarefa {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
   await crmDb.automationRules.add(rule);
-  const event=await recordDomainEvent({type:'test.failure',entity:'lead',recordId:'workflow-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'workflow-lead',name:'Workflow',owner:'Mariana Costa'}});
+  const event=await recordDomainEvent({type:'lead.qualified',entity:'lead',recordId:'workflow-lead',actor:'Mariana Costa',origin:'manual',payload:{id:'workflow-lead',name:'Workflow',owner:'Mariana Costa'}});
   const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('automation audit unavailable'));
   const runs=await executeAutomationsForEvent(event);
   expect(runs).toHaveLength(1);expect(runs[0]).toMatchObject({status:'failure',actionsApplied:0});
@@ -521,14 +584,15 @@ describe('domain events, audit, and workflow engine',()=>{
   await crmDb.delete();await crmDb.open();
   const today=new Date().toISOString().slice(0,10),renewal=new Date(Date.now()+10*86_400_000).toISOString().slice(0,10);
   await crmDb.companies.add({id:'company-temporal',name:'Temporal Co',segment:'Tecnologia',owner:'QA'});
+  await crmDb.customerProfiles.add({companyId:'company-temporal',onboardingStatus:'Em andamento',lastInteractionAt:'2026-10-01'});
   await crmDb.activities.add({id:'activity-overdue-test',title:'Retorno vencido',kind:'Tarefa',dueAt:'2020-01-01',related:'Temporal Co',companyId:'company-temporal',owner:'QA',status:'Pendente'});
   await crmDb.tickets.add({id:'ticket-breach-test',title:'SLA expirado',customer:'Temporal Co',companyId:'company-temporal',priority:'Alta',status:'Aberto',assignee:'QA',createdAt:new Date(Date.now()-8*3_600_000).toISOString(),slaDueAt:new Date(Date.now()-3_600_000).toISOString()});
   await crmDb.contracts.add({id:'contract-renewal-test',companyId:'company-temporal',name:'Contrato teste',valueCents:10000,startDate:today,renewalDate:renewal,status:'Ativo'});
-  const first=await evaluateTemporalEvents('Mariana Costa');
+  const first=await evaluateTemporalEvents();
   expect(first).toBeGreaterThanOrEqual(3);
   const count=await crmDb.domainEvents.count(),notifications=await crmDb.notifications.count();
-  expect((await crmDb.domainEvents.toArray()).map(event=>event.type)).toEqual(expect.arrayContaining(['activity.overdue','ticket.sla-breached','contract.renewal-soon']));
-  expect(await evaluateTemporalEvents('Mariana Costa')).toBe(0);
+  expect((await crmDb.domainEvents.toArray()).map(event=>event.type)).toEqual(expect.arrayContaining(['activity.overdue','ticket.sla-breached','contract.renewal-soon','customer.at-risk','customer.no-recent-interaction']));
+  expect(await evaluateTemporalEvents()).toBe(0);
   expect(await crmDb.domainEvents.count()).toBe(count);
   expect(await crmDb.notifications.count()).toBe(notifications);
   await crmDb.delete();
@@ -539,8 +603,30 @@ describe('domain events, audit, and workflow engine',()=>{
   expect(await evaluateTemporalEvents()).toBe(1);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-risk').count()).toBe(1);
   time.mockReturnValue(Date.parse('2026-12-07T12:00:00.000Z'));expect(await evaluateTemporalEvents()).toBe(1);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-breached').count()).toBe(1);
   expect(await crmDb.notifications.where('relatedId').equals('ticket-boundary').count()).toBe(2);expect(await evaluateTemporalEvents()).toBe(0);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-breached').count()).toBe(1);
-  for(const type of ['ticket.sla-risk','ticket.sla-breached']){const event=(await crmDb.domainEvents.where('type').equals(type).first())!;const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===event.id);expect(event).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Mariana Costa',origin:'system'});expect(audit).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Mariana Costa',origin:'system',result:'success',eventId:event.id})}
+  for(const type of ['ticket.sla-risk','ticket.sla-breached']){const event=(await crmDb.domainEvents.where('type').equals(type).first())!;const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===event.id);expect(event).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Sistema TP CRM',origin:'system'});expect(audit).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Sistema TP CRM',origin:'system',result:'success',eventId:event.id})}
   time.mockRestore();await crmDb.delete();
+ });
+ it('uses the last real stage event for stagnation and temporal principal remains limited',async()=>{
+  await crmDb.delete();await crmDb.open();const fixed=Date.parse('2026-12-07T12:00:00.000Z'),time=vi.spyOn(Date,'now').mockReturnValue(fixed);
+  await crmDb.opportunities.add({id:920,company:'Stagnation Co',owner:'Mariana Costa',value:50000,stage:'Proposta',color:'blue',createdAt:'2026-01-01'});
+  await crmDb.domainEvents.add({id:'recent-stage-event',type:'opportunity.proposal',entity:'opportunity',recordId:'920',occurredAt:'2026-12-05T12:00:00.000Z',origin:'manual',actor:'Mariana Costa',correlationId:'recent-stage',payload:{id:'920',name:'Stagnation Co',owner:'Mariana Costa'}});
+  expect(await evaluateTemporalEvents()).toBe(0);expect(await crmDb.domainEvents.where('type').equals('opportunity.stagnant').count()).toBe(0);
+  await crmDb.domainEvents.update('recent-stage-event',{occurredAt:'2026-11-20T12:00:00.000Z'});
+  expect(await evaluateTemporalEvents()).toBe(1);const stagnant=(await crmDb.domainEvents.where('type').equals('opportunity.stagnant').first())!;
+  expect(stagnant).toMatchObject({recordId:'920',actor:'Sistema TP CRM',origin:'system',payload:{daysSinceStageChange:17}});
+  expect(await evaluateTemporalEvents()).toBe(0);expect(await crmDb.notifications.where('relatedId').equals('920').count()).toBe(1);
+  time.mockRestore();await crmDb.delete();
+ });
+ it('emits health-score change only after a persisted baseline changes',async()=>{
+  await crmDb.delete();await crmDb.open();const today=new Date().toISOString().slice(0,10);
+  await crmDb.companies.add({id:'health-event-co',name:'Health Event Co',segment:'Serviços',owner:'Julia Martins'});
+  await crmDb.customerProfiles.add({companyId:'health-event-co',onboardingStatus:'Concluído',lastInteractionAt:today});
+  await evaluateTemporalEvents();expect(await crmDb.domainEvents.where('type').equals('customer.health-score-changed').count()).toBe(0);
+  await crmDb.tickets.bulkAdd([1,2,3].map(index=>({id:`health-ticket-${index}`,title:`Ticket ${index}`,customer:'Health Event Co',companyId:'health-event-co',priority:'Baixa' as const,status:'Aberto' as const,assignee:'Pedro Alves',createdAt:new Date().toISOString(),slaDueAt:new Date(Date.now()+7*86_400_000).toISOString()})));
+  await evaluateTemporalEvents();const changes=await crmDb.domainEvents.where('type').equals('customer.health-score-changed').toArray();
+  expect(changes).toHaveLength(1);expect(changes[0]).toMatchObject({actor:'Sistema TP CRM',origin:'system',payload:{previousHealthScore:expect.any(Number),healthScore:expect.any(Number),previousClassification:expect.any(String),classification:expect.any(String)}});const audit=(await crmDb.auditLogs.toArray()).find(item=>item.eventId===changes[0].id);expect(audit).toMatchObject({before:{healthScore:expect.any(Number)},after:{healthScore:expect.any(Number)},changedFields:['healthScore','classification'],actor:'Sistema TP CRM',origin:'system'});
+  expect(await crmDb.activities.where('kind').equals('Retenção').count()).toBeGreaterThan(0);
+  expect(await evaluateTemporalEvents()).toBe(0);await crmDb.delete();
  });
 });
 

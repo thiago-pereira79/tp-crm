@@ -1,5 +1,16 @@
 # Status de implementação
 
+## Sprint 02 — encerramento funcional de automações e workflows (7 dez 2026)
+
+- O motor existente foi evoluído sem alterar o schema v6: gatilhos de lead, oportunidades, atividades, SLA, Health Score/risco, renovação e inatividade possuem campos/condições configuráveis tipados; comparação de datas, texto e números usa operadores validados, com AND/OR.
+- Ações disponíveis: criar atividade (inclui follow-up, onboarding e retenção conforme a configuração), gerar notificação, adicionar tag, atribuir responsável, atualizar campos permitidos e escalonar demonstrativamente. Campos fora da allowlist são rejeitados.
+- UI de workflows: criar, editar, duplicar, ativar/desativar, arquivar, simular e executar manualmente; resumo legível, alvo previsto, autorização e histórico. Simulação não grava estado de negócio.
+- Eventos reais de lead quente e alteração de Lead Score numérico, mudanças de atividades associadas, Health Score e risco foram conectados. Estagnação usa o último evento real de mudança de etapa (fallback para criação) e limite de 14 dias.
+- Avaliação temporal na abertura e a cada 60 segundos enquanto o CRM está aberto. Principal local limitado (`Sistema TP CRM`) não recebe privilégios administrativos; somente ações temporais permitidas são aceitas. Não há processamento com navegador fechado.
+- Idempotência, prevenção de loops/profundidade, transações de ação, registro de sucesso/falha e notificação persistente mantidos/validados. Não houve migração.
+- Validação desta sprint: Vitest 103; lint/typecheck aprovados; Chromium e regressão completa registrados na seção Sprint 02 de `docs/QA_REPORT.md`. O preview de produção foi exercitado com fluxo de configuração, simulação, execução, persistência e histórico.
+- O bloqueio Firefox RB-01 continua aberto. A Sprint 02 não encerra pendências globais de i18n, temas, BI, acessibilidade, responsividade e performance (RB-02). Consulte `docs/RELEASE_BLOCKERS.md`.
+
 ## Continuidade da Fase 4 — 6 de dezembro de 2026
 
 Baseline real: HEAD `5cb4247`; o histórico local contém `eb1e960`, `5ca27f6`, `4c71523`, `c62aa7f` e `5cb4247`. O diretório de trabalho foi limpo antes das alterações desta sessão. Não há remoto configurado, push ou publicação.

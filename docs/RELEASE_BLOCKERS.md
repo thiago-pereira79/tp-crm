@@ -30,3 +30,9 @@ No remote workflow has been executed. No remote is configured, and no publicatio
 ## Atualização Sprint 01.4 — 7 dez 2026
 
 - RB-06 encerrado funcionalmente após cobertura das variantes enumeradas. Regressão e limitações seguem em `docs/QA_REPORT.md`; RB-01 permanece aberto por falha de inicialização Firefox antes do app.
+
+## Atualização Sprint 02 — 7 dez 2026
+
+- Automações/workflows locais avançaram para cobertura funcional conforme `docs/TRACEABILITY_MATRIX.md` e `docs/QA_REPORT.md`. RB-06 e RB-07 permanecem encerrados funcionalmente; esta sprint não reabre a auditoria nem a autorização.
+- RB-01 continua aberto: Firefox falha antes de carregar a aplicação (`Could not find profile folder`), sem aprovação alegada.
+- RB-02 permanece P1 por requisitos de produto fora do escopo da Sprint 02 (entre eles i18n integral, temas completos, evidência global de responsividade/acessibilidade, fechamento de BI e performance). A conclusão das automações não remove esse bloqueador de release.

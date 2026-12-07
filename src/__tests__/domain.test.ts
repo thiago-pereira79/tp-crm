@@ -16,6 +16,7 @@ import { evaluateTemporalEvents } from '../automationEngine';
 import { calculateDataQuality, findDuplicateCandidates, mergeDuplicateRecords } from '../dataQuality';
 import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
 import { eligibleCampaignLeads } from '../campaignAudience';
+import { exportCrmBackup, restoreCrmBackup, validateCrmBackup } from '../backup';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -58,6 +59,30 @@ describe('opportunities', () => {
     const result=convertLeadToContact({...demoCoreData,contacts:[...demoCoreData.contacts,existing]},'l-1',456);
     expect(result.contacts.filter(item=>item.email===existing.email)).toHaveLength(1);
     expect(result.leads.find(item=>item.id==='l-1')?.stage).toBe('Convertido');
+  });
+});
+
+describe('backup local versionado',()=>{
+  it('exports and transactionally restores the CRM stores',async()=>{
+    await crmDb.delete(); await crmDb.open();
+    await initializeCoreDatabase();
+    const backup=await exportCrmBackup();
+    const original=(backup.tables.leads as Array<{id:string}>).length;
+    await crmDb.leads.add({id:'backup-extra',name:'Temporário',company:'Empresa',email:'temp@example.test',source:'Teste',stage:'Novo',owner:'QA'});
+    await restoreCrmBackup(backup);
+    expect(await crmDb.leads.count()).toBe(original);
+    expect(await crmDb.leads.get('backup-extra')).toBeUndefined();
+    await crmDb.delete();
+  });
+  it('rejects incompatible or relationally invalid backups before changing data',async()=>{
+    await crmDb.delete(); await crmDb.open(); await initializeCoreDatabase();
+    const before=await crmDb.leads.count();
+    const backup=await exportCrmBackup();
+    const bad=structuredClone(backup);
+    (bad.tables.contacts as Array<Record<string,unknown>>)[0].companyId='missing-company';
+    expect(()=>validateCrmBackup(bad)).toThrow(/Relacionamento inválido/);
+    expect(await crmDb.leads.count()).toBe(before);
+    await crmDb.delete();
   });
 });
 

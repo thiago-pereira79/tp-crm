@@ -1,5 +1,7 @@
 # Matriz de rastreabilidade — MASTER PROMPT
 
+Para o inventário de encerramento por critério de aceite, teste e evidência da Release Candidate 1.0, veja [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Ele complementa esta matriz e não substitui lacunas com suposições.
+
 Status distingue implementação de validação. “Validado” significa que o critério indicado tem evidência executada; item sem automação permanece “Em desenvolvimento”, mesmo se parte da tela existir. A referência de origem é a seção indicada no MASTER PROMPT recebido.
 
 | Req. original | Módulo / critério de aceite | Status | Arquivos principais | Teste / evidência atual | Pendências |

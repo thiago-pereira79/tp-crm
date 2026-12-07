@@ -50,6 +50,31 @@ Pendem BI integral e drill-down por registro, segmentos utilizáveis diretamente
 
 As fases de fundação, CRM Core, Customer Success e SLA preservam o histórico e os registros descritos nos commits anteriores. O SLA continua em horas corridas.
 
+## Preparação de Release Candidate — 6 de dezembro de 2026
+
+O baseline desta sessão foi `f64912d` (árvore limpa, branch `main`, sem remoto), com os seis commits solicitados confirmados. Não reiniciei o produto. O MASTER PROMPT original anexado não está disponível no checkout; a auditoria usa prompts recebidos nesta conversa e a matriz existente, e essa limitação está registrada no checklist.
+
+### Entrega funcional desta sessão
+
+- Configurações deixou de ser um toast informativo e passou a abrir uma central real.
+- Preferências de tema claro/escuro/sistema e idioma pt-BR/en/es persistem no localStorage; o tema aplica tokens na estrutura principal e na área de configurações. O seletor de idioma apenas persiste e define `html.lang`; a tradução integral está pendente. O tema escuro ainda não cobre todas as superfícies dos módulos.
+- Backup JSON schema v1 exporta todas as stores Dexie v6 atuais; importação valida JSON, tamanho, versão, tabelas, chaves únicas e referências conhecidas antes de apresentar prévia. A restauração exige confirmação e substitui as stores do TP CRM em transação Dexie; em sucesso a aplicação recarrega os dados persistidos.
+- Dados de sessão e credenciais não são exportados. Preferências visuais/idioma permanecem locais e fora do backup.
+
+### Validação executada nesta sessão
+
+- `npm ci`: passou (183 pacotes instalados, 184 auditados; 0 vulnerabilidades no resumo de instalação). O npm avisou que o script opcional de `fsevents@2.3.3` não está aprovado; não foi autorizado.
+- `npm run typecheck`: passou.
+- `npm run lint`: passou.
+- `npm run test`: passou, 28/28 (inclui roundtrip do backup e rejeição de relacionamento inválido sem mutação).
+- `npm run test:e2e`: 19 passaram, 1 falhou em Firefox antes da aplicação abrir. Chromium full suite e smoke WebKit e Chromium Pixel emulado passaram, inclusive exportação/importação de backup e persistência de tema/locale. Firefox 159 build 1572 falhou com `Could not find profile folder`; `TMPDIR=/tmp` e reinstalação forçada do browser Playwright não alteraram o erro.
+- Build de produção: passou com 2.201 módulos; bundle principal 478,52 kB min / 138,45 kB gzip; gráfico lazy 409,71 kB / 116,99 kB. `npm audit`: zero vulnerabilidades reportadas. `git diff --check`: passou.
+- Preview compilado sob `/projects/tp-crm/`: login, Configurações sem vazamento do dashboard, tema escuro, backup export/import, reload e busca passaram; sem erros de página/requisição. Na tela Configurações, 320/375/768/1366 × 900 passaram sem overflow horizontal. Screenshots reais inspecionados em `docs/evidence/production-build/`.
+
+### Estado real
+
+Fase 4 e Fase 5 permanecem incompletas. A lista item a item e os bloqueadores estão em `docs/RELEASE_CHECKLIST.md` e `docs/RELEASE_BLOCKERS.md`. Não apto para auditoria final ou release candidate publicável até fechar requisitos obrigatórios.
+
 ## Validação desta etapa
 
 - `npm ci`: passou; 184 pacotes auditados, aviso informativo de install-script bloqueado para `fsevents`.

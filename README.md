@@ -29,6 +29,18 @@ Workflows consomem eventos locais, com condições AND/OR, simulação sem grava
 
 Credenciais: `demo@example.com` / `Demo@123`. O botão “Explorar demonstração” permite entrar sem digitar.
 
+## Configurações e backup local
+
+A área Configurações permite persistir o tema claro/escuro/sistema, a preferência de locale e exportar/restaurar um backup JSON versionado das stores IndexedDB do CRM. A restauração valida o conteúdo, solicita confirmação e opera nas tabelas pertencentes ao TP CRM em transação. Não inclui sessão nem credenciais. O seletor de idioma ainda não traduz integralmente a interface; a cobertura pt-BR/en/es permanece pendente.
+
+Para inspecionar status de release, cobertura por requisito e limitações, consulte [Release Checklist](docs/RELEASE_CHECKLIST.md), [Release Blockers](docs/RELEASE_BLOCKERS.md), [QA Report](docs/QA_REPORT.md) e [Release Notes](docs/RELEASE_NOTES_1.0.md). O produto não está apto a publicação.
+
 ## Escopo e estado
 
 Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastreabilidade](docs/TRACEABILITY_MATRIX.md) e [relatório QA](docs/QA_REPORT.md). Na Fase 4.3, públicos de campanha, SLA comercial opcional, auditoria transacional para operações selecionadas, busca direta e drill-down de vendas foram ampliados e testados. BI completo, auditoria transversal integral, Firefox, acessibilidade, responsividade sistemática e requisitos da Fase 5 ainda estão pendentes; veja os relatórios para evidências e limites. `public/reference-dashboard.svg` é referência visual, não substitui a interface funcional.
+
+### Captura real do build de produção
+
+Settings/backup em Chromium, servidos sob `/projects/tp-crm/` (captura inspecionada manualmente):
+
+![Configurações do TP CRM no tema escuro, build estático em subdiretório](docs/evidence/production-build/settings-dark-subpath.png)

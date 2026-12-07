@@ -24,3 +24,12 @@
 - Smoke adicional passou em WebKit desktop e Chromium com dispositivo Pixel 7 para criar/persistir atividade e navegar ao resultado pesquisado. Firefox não iniciou no ambiente (`Could not find profile folder`), repetido isoladamente; permanece não validado.
 - O preview de produção foi aberto com Chromium headless; verificados login, configuração de SLA, busca global e ausência de erros de página/console.
 - Matriz completa de viewports, fluxos E2E para todas as entidades, teste temporal controlado de SLA, WCAG 2.2 AA, Lighthouse e subpath mounting real continuam pendentes.
+
+## Release Candidate — 2026-12-06
+
+- `npm ci`: aprovado (183 adicionados, 184 auditados); aviso de script opcional `fsevents@2.3.3` não autorizado.
+- Typecheck e lint: passaram após a entrega de backup/configurações.
+- Vitest: 28/28 passaram; inclui exportar/restaurar stores, e recusar relacionamento inexistente antes de mutar a base.
+- Playwright: 19/20 passaram. Os 16 testes Chromium da suíte funcional e os smoke de WebKit desktop e Chromium Pixel emulado passaram; o novo teste de configurações exporta e reimporta arquivo JSON, e valida tema/locale após reload. Firefox falhou no lançamento, antes de `page.goto`, com `Could not find profile folder`. A repetição isolada com `TMPDIR=/tmp` reproduziu o erro. Playwright 1.65/Firefox 159 build 1572 instalados; permissões do diretório temporário conferidas. `npx playwright install --force firefox` está em execução para reparar somente o binário Playwright gerenciado.
+- Nenhum Firefox, WebKit mobile, dispositivo físico, matriz de viewports, axe/WCAG, Lighthouse ou subpath real foi validado.
+- A aplicação buildada, npm audit e `git diff --check` aguardam a rodada final pós-edições.

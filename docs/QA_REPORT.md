@@ -12,6 +12,33 @@
 
 O texto acima registra a execução histórica dos blocos A/B. Os blocos C–E foram acrescentados posteriormente; consulte a execução corrente abaixo.
 
+## Release Candidate 1.0 — execução de 6 de dezembro de 2026
+
+### Baseline e histórico
+
+- HEAD inicial `f64912d`; árvore limpa; branch `main`; nenhum remoto. Os hashes `eb1e960`, `5ca27f6`, `4c71523`, `c62aa7f`, `5cb4247` e `f64912d` foram confirmados no histórico local.
+- A pasta continha documentação de rastreabilidade, mas o MASTER PROMPT original não estava armazenado no repo. A checklist usa o conteúdo dos prompts recebidos e a matriz disponível; isso limita a verificação literal de qualquer requisito apenas presente no anexo original.
+- `npm ci`: passou; 183 pacotes instalados, 184 auditados. O npm emitiu `install-scripts ... fsevents@2.3.3 (install: (install scripts present))`; o script não foi aprovado, pois não houve evidência de que fosse necessário. `npm audit`: 0 vulnerabilidades reportadas.
+
+### Implementação e testes
+
+- A Configuração agora é uma rota funcional; preferências de tema/idioma persistem. Tema claro/escuro/sistema atualiza a classe do shell e responde à mudança do sistema. A cobertura do dark mode é parcial. Locale persiste e atualiza `html.lang`, mas traduções completas estão pendentes e avisadas na UI.
+- Backup JSON schema v1 serializa todas as stores v6; valida tamanho máximo 20 MB, schema, timestamp, tabelas necessárias/desconhecidas, primárias únicas e FKs conhecidas. A prévia pede confirmação; substituição acontece em transação apenas nas stores Dexie do CRM. Não há upgrade entre versões de backup; versão desconhecida é recusada. Sessão e preferências localStorage não são parte do backup.
+- `npm run typecheck`: passou. `npm run lint`: passou. `npm run test`: passou 28/28. Cobertura nova: backup roundtrip e rejeição de referência inválida sem alterar base.
+- `npm run test:e2e`: 19 passaram e 1 falhou. Todos os cenários Chromium (incluindo backup/restauração, preferência persistente, busca, fluxos existentes) passaram; smoke WebKit desktop e Chromium mobile emulado passaram. O Firefox falhou antes de a aplicação abrir: `Could not find profile folder.`
+- Investigação Firefox: Playwright 1.65.0 usa Firefox 159.0 build 1572; o diretório temporário do macOS tinha permissão de escrita. A execução isolada com `TMPDIR=/tmp` repetiu o erro. `npx playwright install --force firefox` reinstalou o binário gerenciado de 107.6 MB, mas a execução isolada posterior voltou a apresentar o mesmo erro. Nenhum perfil real ou configuração do sistema foi alterado. Causa permanece não determinada; Firefox permanece bloqueado, não aprovado.
+- `npm run build`: passou; 2.201 módulos. Entrada principal: 478,52 kB min / 138,45 kB gzip; `PerformanceChart`: 409,71 kB / 116,99 kB. Comparado ao baseline 470,32/135,92 kB, a entrada cresceu 8,20 kB min e 2,53 kB gzip; sem otimização nesta etapa.
+- Build estático montado como symlink em `/projects/tp-crm/` e servido por Python HTTP server local. Chromium carregou `/projects/tp-crm/`, fez login, abriu Configurações, alternou tema, exportou/importou backup, recarregou a aplicação e abriu/fechou busca global. HTTP 200, sem erros de página nem requests falhos. Screenshot `docs/evidence/production-build/settings-dark-subpath.png` foi inspecionado visualmente; primeiro revelou dashboard vazando na rota Configurações, corrigido no shell, e a captura final mostra apenas Configurações.
+- Na auditoria responsiva da tela Configurações, 320 px apresentou overflow de 25 px. Causa localizada no `body` ainda com `min-width:350px` e no layout principal. Foi corrigida para 320 px com largura do `.main` vinculada ao espaço restante e breadcrumb oculto em viewport estreito. Build foi refeito; página compilada testada em 320, 375, 768 e 1366 px (altura 900): `documentElement.scrollWidth` e `body.scrollWidth` ficaram iguais à viewport nas quatro larguras. A captura `docs/evidence/production-build/settings-320.png` foi inspecionada. Essa evidência limita-se à tela Configurações, não a todas as rotas exigidas.
+- A restauração de backup, preferências e assets funcionaram no build sob subdiretório. O workflow GitHub Pages remoto não foi executado.
+- Lighthouse e axe não estão instalados (`npm ls lighthouse` e `npm ls @axe-core/playwright axe-core` vazios). Não foram adicionadas dependências apenas para essa rodada; métricas Lighthouse/auditoria automatizada não foram feitas. A matriz completa de viewports, WCAG manual, cross-browser funcional total e controles de overflow de cada rota permanecem pendentes.
+- `npm audit`: 0 vulnerabilidades; `git diff --check`: passou. Build e testes voltaram a ser executados após a correção do vazamento de rota; consulte o registro final de comandos nesta seção se houver atualização adiante.
+- Commit local do conjunto Configurações/backup: `4b94f69` (`feat: add local CRM settings and backup recovery`). Sem remoto, push ou publicação.
+
+### Parecer técnico
+
+**NÃO APTO** para auditoria final/publicação. Os requisitos obrigatórios de BI, instrumentação transversal, localização completa, tema completo, demonstração guiada, restauração ao seed, matriz responsiva/acessibilidade e navegação global uniforme não estão encerrados. O Firefox também permanece bloqueado externamente. Ver `RELEASE_CHECKLIST.md` e `RELEASE_BLOCKERS.md`.
+
 Executado em `/Users/thiagopereira/Desktop/TP-CRM`, 6 de dezembro de 2026. O relatório distingue os módulos que esta etapa validou das pendências listadas em `IMPLEMENTATION_STATUS.md` e `TRACEABILITY_MATRIX.md`.
 
 ## Comandos e resultados históricos do checkpoint A/B

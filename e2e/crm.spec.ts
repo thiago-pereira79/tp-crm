@@ -32,6 +32,29 @@ test('os seis perfis exibem os menus definidos na matriz', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Acesse o workspace' })).toBeVisible();
 });
 
+test('preferências persistem e backup local pode ser validado e restaurado',async({page})=>{
+ await enterDemo(page,'Administrador',true);
+ await page.getByRole('button',{name:/Configurações/}).click();
+ await expect(page.getByRole('heading',{name:'Backup e restauração local'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Funil de vendas'})).toHaveCount(0);
+ await page.getByLabel('Tema').selectOption('dark');
+ await expect(page.locator('.app-shell')).toHaveAttribute('data-theme','dark');
+ await page.getByLabel('Idioma').selectOption('en');
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Exportar backup'}).click();
+ const path=await (await download).path();
+ expect(path).toBeTruthy();
+ await page.getByLabel('Selecionar arquivo de backup').setInputFiles(path!);
+ await expect(page.getByRole('button',{name:'Confirmar restauração'})).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Confirmar restauração'}).click();
+ await expect(page.getByText('Backup restaurado com sucesso.')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('.app-shell')).toHaveAttribute('data-theme','dark');
+ await expect(page.locator('html')).toHaveAttribute('lang','en');
+});
+
 test('busca global navega por teclado, ignora acentos e respeita perfis',async({page})=>{
  await enterDemo(page,'Analista de CRM',true);
  await page.keyboard.press('Control+k');

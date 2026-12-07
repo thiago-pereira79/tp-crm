@@ -1,6 +1,7 @@
 import { crmDb } from './database';
 import type { Table } from 'dexie';
 import type { CoreData } from './core';
+import { assertCanPerform, permissionForMutation } from './authorization';
 
 export type EventOrigin='manual'|'automated'|'system';
 export type DomainEventRecord={id:string;type:string;entity:string;recordId:string;occurredAt:string;origin:EventOrigin;actor:string;correlationId:string;payload:Record<string,unknown>;processedAt?:string;depth?:number};
@@ -20,6 +21,7 @@ function safeSnapshot(value:Record<string,unknown>|undefined):Record<string,unkn
 export type NewDomainEvent=Omit<DomainEventRecord,'id'|'occurredAt'|'correlationId'|'payload'|'depth'|'processedAt'>&{id?:string;occurredAt?:string;correlationId?:string;payload?:Record<string,unknown>;before?:Record<string,unknown>;after?:Record<string,unknown>;changedFields?:string[];result?:'success'|'failure';error?:string;depth?:number;automationId?:string};
 /** Atomically applies a local mutation and persists its corresponding domain event and audit record. */
 export async function persistDomainMutation<T>(input:NewDomainEvent,tables:Table[],mutation:()=>Promise<T>):Promise<{event:DomainEventRecord;result:T}>{
+ if(tables.length){const permission=permissionForMutation(input.entity,input.type);assertCanPerform(input.actor,permission.resource,permission.action)}
  const occurredAt=input.occurredAt??new Date().toISOString();
  const event:DomainEventRecord={id:input.id??id(),type:input.type,entity:input.entity,recordId:input.recordId,occurredAt,origin:input.origin,actor:input.actor,correlationId:input.correlationId??id(),payload:safeSnapshot(input.payload)??{},depth:input.depth??0};
  const audit:AuditRecord={id:id(),entity:event.entity,recordId:event.recordId,action:event.type,occurredAt,actor:event.actor,automationId:input.automationId,origin:event.origin,result:input.result??'success',correlationId:event.correlationId,changedFields:input.changedFields??[],before:safeSnapshot(input.before),after:safeSnapshot(input.after),eventId:event.id,error:input.error};
@@ -29,6 +31,11 @@ export async function persistDomainMutation<T>(input:NewDomainEvent,tables:Table
 /** Persists core CRUD/conversion and its per-record audit/event entries as one IndexedDB transaction. */
 export async function persistCoreMutation(before:CoreData,after:CoreData,actor:string):Promise<DomainEventRecord[]>{
  const collections=[['leads','lead'],['contacts','contact'],['companies','company']] as const;
+ for(const [collection,entity] of collections){
+  const oldRows=before[collection] as Array<Record<string,unknown>&{id:string}>,newRows=after[collection] as Array<Record<string,unknown>&{id:string}>;
+  const oldById=new Map(oldRows.map(row=>[row.id,row])),newById=new Map(newRows.map(row=>[row.id,row]));
+  for(const id of new Set([...oldById.keys(),...newById.keys()])){const old=oldById.get(id),next=newById.get(id);if(old&&next&&JSON.stringify(old)===JSON.stringify(next))continue;const action=!old?'create':!next?'delete':next.archived&&!old.archived?'archive':collection==='leads'&&old.stage!=='Convertido'&&next.stage==='Convertido'?'convert':'update';assertCanPerform(actor,entity,action)}
+ }
  const events:DomainEventRecord[]=[];
  await crmDb.transaction('rw',[crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.domainEvents,crmDb.auditLogs],async()=>{
   for(const [collection,entity] of collections){

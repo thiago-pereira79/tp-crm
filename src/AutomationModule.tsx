@@ -11,7 +11,7 @@ const triggerOptions = [
 const actionOptions: Array<[RuleAction['type'],string]> = [['CreateActivity','Criar tarefa/follow-up'],['CreateNotification','Gerar notificação'],['AddTag','Adicionar tag'],['AssignOwner','Atribuir responsável'],['Escalate','Escalonamento demonstrativo']];
 const freshRule = (): AutomationRule => ({ id:`rule-${crypto.randomUUID()}`,name:'',description:'',trigger:'lead.created',logic:'AND',conditions:[],actions:[{type:'CreateActivity',title:'Novo follow-up: {{name}}',owner:'{{owner}}'}],active:false,archived:false,updatedAt:new Date().toISOString(),maxRunsPerDay:50 });
 
-export default function AutomationModule({onNotify,actor='Mariana Costa'}:{onNotify:(message:string)=>void;actor?:string}) {
+export default function AutomationModule({onNotify,actor}:{onNotify:(message:string)=>void;actor:string}) {
   const rules=useLiveQuery(()=>crmDb.automationRules.orderBy('updatedAt').reverse().toArray(),[],[])??[];
   const events=useLiveQuery(()=>crmDb.domainEvents.orderBy('occurredAt').reverse().toArray(),[],[])??[];
   const runs=useLiveQuery(()=>crmDb.automationRuns.orderBy('startedAt').reverse().toArray(),[],[])??[];

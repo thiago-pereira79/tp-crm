@@ -22,6 +22,7 @@ import { downloadCsv } from './csv';
 import { crmDb, initializeCoreDatabase, initializeOpportunityDatabase } from './database';
 import { executeAutomationsForEvent } from './automationEngine';
 import { persistDomainMutation } from './governance';
+import { DEMO_ACTORS, canAccessModule } from './authorization';
 import { evaluateTemporalEvents } from './automationEngine';
 import { initializeCampaignDatabase, initializeCustomerSuccessDatabase } from './database';
 import Login, { demoRoles, type DemoRole } from './Login';
@@ -29,8 +30,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 const PerformanceChart=lazy(()=>import('./PerformanceChart'));
 
 export type Deal = { id: number; company: string; owner: string; value: number; stage: string; color: string; createdAt: string;sourceLeadId?:string };
-const roleNames:Record<DemoRole,string>={'Administrador':'Mariana Costa','Gestor comercial':'Rafael Lima','Analista de CRM':'Camila Nunes','Consultor comercial':'Ana Ribeiro','Analista de Customer Success':'Julia Martins','Analista de atendimento':'Pedro Alves'};
-const roleAccess:Record<DemoRole,string[]>={'Administrador':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Atividades','Atendimento','Customer Success','Campanhas','Inteligência','Insights','Relatórios','Automações','Auditoria','Notificações','Qualidade de dados'],'Gestor comercial':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Atividades','Campanhas','Inteligência','Insights','Relatórios','Notificações'],'Analista de CRM':['Visão geral','Leads','Contatos','Empresas','Oportunidades','Pipeline','Campanhas','Inteligência','Insights','Relatórios','Auditoria','Notificações','Qualidade de dados'],'Consultor comercial':['Visão geral','Leads','Contatos','Oportunidades','Pipeline','Atividades','Notificações'],'Analista de Customer Success':['Visão geral','Contatos','Empresas','Customer Success','Atividades','Atendimento','Inteligência','Insights','Relatórios','Notificações'],'Analista de atendimento':['Visão geral','Contatos','Atividades','Atendimento','Notificações']};
+const roleNames=DEMO_ACTORS;
 const monthLabels = new Intl.DateTimeFormat('pt-BR',{month:'short'});
 const makeChartData = (items: Deal[]) => Array.from({length:8},(_,i)=>{const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-(7-i));const month=date.getMonth(),year=date.getFullYear();return {month:monthLabels.format(date).replace('.',''),value:Math.round(items.filter(d=>{const x=new Date(`${d.createdAt}T12:00:00`);return x.getMonth()===month&&x.getFullYear()===year}).reduce((sum,d)=>sum+d.value,0)/100000)}});
 const menu = [
@@ -79,8 +79,8 @@ export default function App() {
   const visibleDeals=searchOpportunities(deals,query).filter(deal=>stageFilter==='Todas'||deal.stage===stageFilter).slice(0,4);
   const exportDeals=()=>{downloadCsv('tp-crm-oportunidades.csv',[['Empresa','Responsável','Valor em centavos','Etapa','Data de criação'],...visibleDeals.map(d=>[d.company,d.owner,String(d.value),d.stage,d.createdAt])]);notify('Arquivo CSV exportado')};
   const cycleStageFilter=()=>{const filters=['Todas',...Array.from(new Set(deals.map(d=>d.stage)))];setStageFilter(current=>filters[(filters.indexOf(current)+1)%filters.length])};
-  const roleMenu=menu.map(group=>({...group,links:group.links.filter(link=>roleAccess[profile].includes(link.name))})).filter(group=>group.links.length>0);
-  const changeProfile=(next:DemoRole)=>{setProfile(next);if(!roleAccess[next].includes(active))setActive('Visão geral')};
+  const roleMenu=menu.map(group=>({...group,links:group.links.filter(link=>canAccessModule(profile,link.name))})).filter(group=>group.links.length>0);
+  const changeProfile=(next:DemoRole)=>{setProfile(next);if(!canAccessModule(next,active))setActive('Visão geral')};
   if(!signedIn)return <Login onLogin={role=>{setProfile(role);setSignedIn(true)}}/>;
   const logout=()=>{sessionStorage.removeItem('tpcrm-demo-session');setSignedIn(false)};
   return <div className="app-shell" data-theme={effectiveTheme}>

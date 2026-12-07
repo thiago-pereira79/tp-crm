@@ -3,6 +3,7 @@ import { dispatchDomainEventOnce, recordDomainEvent, seedAutomationRules, type A
 import { calculateCustomerHealth, type CustomerProfile } from './customerSuccess';
 import { ticketSlaState } from './ticketSla';
 import { readSlaPolicy } from './slaSettings';
+import { assertCanPerform, roleForActor } from './authorization';
 
 const uuid=()=>crypto.randomUUID();
 const MAX_DEPTH=3;
@@ -27,6 +28,7 @@ export async function dispatchDomainEvent(input:Parameters<typeof recordDomainEv
  return event;
 }
 export async function executeAutomationsForEvent(event:DomainEventRecord,onlyRuleIds?:string[]):Promise<AutomationRun[]>{
+ if(onlyRuleIds)assertCanPerform(event.actor,'automation','execute');
  await seedIfNeeded();
  if((event.depth??0)>=MAX_DEPTH)return [];
  const rules=await crmDb.automationRules.where('trigger').equals(event.type).toArray();
@@ -40,6 +42,11 @@ export async function executeAutomationsForEvent(event:DomainEventRecord,onlyRul
   if(!preview.matches){const skipped:AutomationRun={id:uuid(),ruleId:rule.id,eventId:event.id,startedAt:new Date().toISOString(),finishedAt:new Date().toISOString(),status:'skipped',reason:preview.reason,actionsApplied:0,correlationId:event.correlationId};await crmDb.automationRuns.add(skipped);runs.push(skipped);continue}
   const startedAt=new Date().toISOString();const run:AutomationRun={id:uuid(),ruleId:rule.id,eventId:event.id,startedAt,finishedAt:startedAt,status:'success',actionsApplied:0,correlationId:event.correlationId};
   try{
+   for(const action of rule.actions){
+    if(action.type==='CreateActivity')assertAutomationEffect(event,'activity','create');
+    else if(action.type==='CreateNotification'||action.type==='Escalate')assertAutomationEffect(event,'notification','create');
+    else if(action.type==='AddTag'||action.type==='AssignOwner')assertAutomationEffect(event,event.entity==='customer-profile'?'customer':event.entity,'update');
+   }
    await crmDb.transaction('rw',[crmDb.automationRuns,crmDb.activities,crmDb.notifications,crmDb.auditLogs,crmDb.domainEvents,crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.opportunities,crmDb.tickets],async()=>{
     const existing=(await crmDb.automationRuns.where('[ruleId+eventId]').equals([rule.id,event.id]).toArray()).find(item=>item.status==='success'||item.status==='skipped');if(existing){Object.assign(run,existing);return}
     const recordId=safeId(event.payload.id)||event.recordId;
@@ -74,9 +81,15 @@ export async function executeAutomationsForEvent(event:DomainEventRecord,onlyRul
  }
  return runs;
 }
+function assertAutomationEffect(event:DomainEventRecord,resource:string,action:string):void{
+ if(event.actor==='Sistema TP CRM'&&event.origin==='system'&&['activity.overdue','ticket.sla-risk','ticket.sla-breached','opportunity.stagnant','contract.renewal-soon','customer.at-risk','customer.no-recent-interaction'].includes(event.type)&&['activity','notification'].includes(resource)&&action==='create')return;
+ if(!roleForActor(event.actor))throw new Error('Automação rejeitada: ator demonstrativo ausente ou inválido.');
+ assertCanPerform(event.actor,resource,action);
+}
 async function seedIfNeeded():Promise<void>{await seedAutomationRules()}
 
 export async function createManualTriggerEvent(trigger:string,recordId:string,actor:string):Promise<DomainEventRecord>{
+ assertCanPerform(actor,'automation','execute');
  let entity='system',payload:Record<string,unknown>={id:recordId,name:recordId,owner:actor};
  if(trigger.startsWith('lead.')){entity='lead';const lead=await crmDb.leads.get(recordId);if(!lead)throw new Error('Lead não encontrado');payload={...lead,id:lead.id,name:lead.name,owner:lead.owner,company:lead.company}}
  else if(trigger.startsWith('opportunity.')){entity='opportunity';const deal=await crmDb.opportunities.get(Number(recordId));if(!deal)throw new Error('Oportunidade não encontrada');payload={...deal,id:String(deal.id),name:deal.company,company:deal.company,owner:deal.owner}}

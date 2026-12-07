@@ -9,7 +9,7 @@ import { persistDomainMutation } from './governance';
 type FormKind='contract'|'order'|'survey';
 const today=()=>new Date().toISOString().slice(0,10);
 const brl=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}).format(cents/100);
-export default function CustomerSuccessModule({onNotify,initialCompanyId,actor='Administrador TP CRM'}:{onNotify:(message:string)=>void;initialCompanyId?:string|null;actor?:string}){
+export default function CustomerSuccessModule({onNotify,initialCompanyId,actor}:{onNotify:(message:string)=>void;initialCompanyId?:string|null;actor:string}){
  const companies=useLiveQuery(()=>crmDb.companies.toArray(),[],[])??[];
  const contacts=useLiveQuery(()=>crmDb.contacts.toArray(),[],[])??[];
  const profiles=useLiveQuery(()=>crmDb.customerProfiles.toArray(),[],[])??[];

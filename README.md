@@ -48,3 +48,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [matriz de rastre
 Settings/backup em Chromium, servidos sob `/projects/tp-crm/` (captura inspecionada manualmente):
 
 ![Configurações do TP CRM no tema escuro, build estático em subdiretório](docs/evidence/production-build/settings-dark-subpath.png)
+
+### Autorização demonstrativa
+
+A autorização local por perfil centraliza regras no cliente e cobre mutações dos serviços demonstrativos. Ela existe para demonstrar RBAC e fluxos de negócio; não protege dados reais e pode ser contornada por quem controla o navegador. Consulte `docs/PERMISSIONS_MATRIX.md` e `docs/SECURITY_LIMITATIONS.md`.

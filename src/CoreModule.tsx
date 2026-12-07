@@ -27,7 +27,7 @@ const fields:Record<Kind,Field[]>={
   Empresas:[{key:'name',label:'Empresa',placeholder:'Nome da empresa',required:true},{key:'segment',label:'Segmento',placeholder:'Setor de atuação'},{key:'owner',label:'Responsável',placeholder:'Pessoa responsável',required:true}],
 };
 
-export default function CoreModule({kind,onNotify,initialRecordId,actor='Administrador TP CRM'}:{kind:Kind;onNotify:(message:string)=>void;initialRecordId?:string;actor?:string}){
+export default function CoreModule({kind,onNotify,initialRecordId,actor}:{kind:Kind;onNotify:(message:string)=>void;initialRecordId?:string;actor:string}){
   const [data,setData]=useState<CoreData>(()=>{const loaded=readCoreData();return loaded===demoCoreData?{...demoCoreData,leads:[...demoCoreData.leads],companies:[...demoCoreData.companies],contacts:[...demoCoreData.contacts]}:loaded});
   const [query,setQuery]=useState(''),[editing,setEditing]=useState<RecordType|null>(null),[creating,setCreating]=useState(false),[form,setForm]=useState<Record<string,string>>({});
   const activities=useLiveQuery(()=>crmDb.activities.toArray(),[],[])??[];

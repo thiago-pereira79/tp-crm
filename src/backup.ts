@@ -2,13 +2,15 @@ import { crmDb } from './database';
 import { initializeCampaignDatabase, initializeCoreDatabase, initializeCustomerSuccessDatabase, initializeOpportunityDatabase } from './database';
 import { initialDeals } from './demoSalesData';
 import type { AuditRecord, DomainEventRecord } from './governance';
+import { assertCanPerform } from './authorization';
 
 export const CRM_BACKUP_SCHEMA_VERSION = 1;
 const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 type BackupPayload = { schemaVersion: number; exportedAt: string; app: 'TP CRM'; tables: Record<string, unknown[]> };
 
-export async function exportCrmBackup(): Promise<BackupPayload> {
+export async function exportCrmBackup(actor:string): Promise<BackupPayload> {
+  assertCanPerform(actor,'backup','export');
   const tables: Record<string, unknown[]> = {};
   for (const table of crmDb.tables) tables[table.name] = await table.toArray();
   return { schemaVersion: CRM_BACKUP_SCHEMA_VERSION, exportedAt: new Date().toISOString(), app: 'TP CRM', tables };
@@ -62,7 +64,8 @@ export async function parseCrmBackupFile(file: File): Promise<BackupPayload> {
   return validateCrmBackup(parsed);
 }
 
-export async function restoreCrmBackup(backup: BackupPayload, actor='Administrador TP CRM'): Promise<void> {
+export async function restoreCrmBackup(backup: BackupPayload, actor:string): Promise<void> {
+  assertCanPerform(actor,'backup','restore');
   const validated = validateCrmBackup(backup);
   const tables = crmDb.tables;
   await crmDb.transaction('rw', tables, async () => {
@@ -78,7 +81,8 @@ export async function restoreCrmBackup(backup: BackupPayload, actor='Administrad
   });
 }
 
-export async function restoreOriginalDemoDatabase(actor='Administrador TP CRM'): Promise<void> {
+export async function restoreOriginalDemoDatabase(actor:string): Promise<void> {
+  assertCanPerform(actor,'demo','reset');
   const storageKeys=['tpcrm-core-v1','tpcrm-deals-v2','tpcrm-theme','tpcrm-language'] as const;
   const previousStorage=Object.fromEntries(storageKeys.map(key=>[key,localStorage.getItem(key)]));
   try {

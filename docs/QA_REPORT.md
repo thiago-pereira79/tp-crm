@@ -165,3 +165,26 @@ Não foram testadas todas as rotas e larguras pedidas, WCAG 2.2 AA, Lighthouse, 
 - A responsabilidade funcional fica **parcial**, não concluída: a matriz enumera verbos sem assertions próprias (p.ex. arquivos Core arquivados/excluídos, variantes de editar/cancelar campanha/contrato, transferência de FK de mesclagem de lead/contato e alguns snapshots de falha). O perfil cobre menu e filtro de auditoria, mas os serviços não possuem um guard central baseado na matriz; os menus são somente demonstrações locais, conforme RB-07.
 - O MASTER PROMPT foi confirmado integralmente pelo hash/comparação com o anexo disponível; nenhuma limitação de integridade da fonte foi encontrada.
 - Nenhum remoto, push, publicação ou alteração de schema. Commit desta rodada será informado depois da criação local.
+
+## Sprint 01.2 — autorização central (7 de dezembro de 2026)
+
+| Verificação | Resultado observado |
+|---|---|
+| `npm ci` | Aprovado; 183 pacotes instalados, 184 auditados, 0 vulnerabilidades; aviso opcional `fsevents@2.3.3` mantido sem aprovar script |
+| `npm run typecheck` | Aprovado |
+| `npm run lint` | A primeira execução concorreu com limpeza de `test-results` e falhou ENOENT; execução isolada posterior aprovada |
+| `npm run test` | 62/62 aprovados em 2 arquivos |
+| `npx playwright test --project=chromium` | Primeira tentativa bloqueada por porta 4173 já ocupada pela suíte concorrente; execução isolada posterior aprovada, 20/20 |
+| `npm run test:e2e` | 22 passaram; 1 projeto Firefox falhou antes da aplicação, `Could not find profile folder` |
+| WebKit / Chromium mobile | Smokes existentes passaram dentro da suíte completa; não representam paridade funcional completa |
+| `npm run build` | Aprovado; principal 496,74 kB min / 143,69 kB gzip; chunk de gráficos 409,71 kB / 116,99 kB |
+| `npm audit --audit-level=low` | Aprovado; 0 vulnerabilidades reportadas |
+| `git diff --check` | Aprovado na execução inicial; repetir após documentação final |
+
+Testes de autorização adicionados em `src/__tests__/authorization.test.ts` verificam seis perfis e bloqueio por serviços antes de persistir negócio, evento ou auditoria. Testes existentes comprovam rollback de transações isoladas. Firefox continua bloqueado e RB-01 não foi encerrado. A auditoria continua **parcial** devido às variantes individuais ainda listadas em `docs/AUDIT_COVERAGE_MATRIX.md` (RB-06). Nenhuma validação de autorização de servidor é aplicável ou alegada.
+
+### Preview de produção — Sprint 01.2
+
+- Build local preview em `http://127.0.0.1:4177/` foi aberto em Chromium headless. Como Analista de atendimento, o navegador criou atividade pela interface e verificou diretamente no object store `auditLogs` a entrada associada: ator `Pedro Alves`, perfil `Analista de atendimento`, origem manual e resultado success. Na tela Settings o controle de reset estava desabilitado para esse perfil. Erros `pageerror`: 0.
+- O script inicial de inspeção foi corrigido após erro de sintaxe na própria chamada Node; execução subsequente foi concluída com os resultados acima. O preview é local e temporário, não publicado.
+- Bundle desta compilação: principal 496,80 kB min / 143,74 kB gzip; chunk lazy de gráficos 409,71 kB / 116,99 kB.

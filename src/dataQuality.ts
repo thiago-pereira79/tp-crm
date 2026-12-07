@@ -4,6 +4,7 @@ import type { Deal } from './App';
 import { type AuditRecord, type DomainEventRecord } from './governance';
 import type { ContractRecord, CustomerProfile, OrderRecord, SurveyRecord } from './customerSuccess';
 import type { CampaignRecord } from './campaigns';
+import { assertCanPerform } from './authorization';
 
 export type EntityKind='leads'|'contacts'|'companies';
 export type DuplicateCandidate={kind:EntityKind;primaryId:string;secondaryId:string;reason:string;confidence:'Confirmada'|'Suspeita'};
@@ -41,7 +42,8 @@ export function calculateDataQuality(input:{leads:Lead[];contacts:Contact[];comp
  return {completeness,uniqueness,validity,consistency,freshness,denominators,issues,duplicates:findDuplicateCandidates({leads,contacts,companies})}
 }
 export type MergeFields=Record<string,unknown>;
-export async function mergeDuplicateRecords(kind:EntityKind,primaryId:string,secondaryId:string,values:MergeFields,actor='Administrador TP CRM'):Promise<void>{
+export async function mergeDuplicateRecords(kind:EntityKind,primaryId:string,secondaryId:string,values:MergeFields,actor:string):Promise<void>{
+ assertCanPerform(actor,'dataQuality','merge');
  if(primaryId===secondaryId)throw new Error('Selecione registros diferentes.');
  const now=new Date().toISOString(),eventId=crypto.randomUUID(),correlationId=crypto.randomUUID();
  await crmDb.transaction('rw',[crmDb.leads,crmDb.contacts,crmDb.companies,crmDb.activities,crmDb.tickets,crmDb.opportunities,crmDb.orders,crmDb.contracts,crmDb.surveys,crmDb.customerProfiles,crmDb.domainEvents,crmDb.auditLogs],async()=>{

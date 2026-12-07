@@ -93,3 +93,9 @@ Status: **Implementado, aguardando validação comportamental exaustiva**. Sprin
 | BI, insights, configurações, backup, i18n, temas e demonstração | Em desenvolvimento / não iniciado conforme módulo | Atualização e limites detalhados em `IMPLEMENTATION_STATUS.md` | Vários requisitos originais seguem pendentes; Fase 4/Fase 5 não encerradas |
 
 Baseline confirmado em `5cb4247`; commit desta sessão: `fix: consolidate CRM integrations and business-hour SLA`. Árvore limpa após o commit.
+
+## Sprint 01.2 — RB-07 e lacunas ainda abertas (7 dez 2026)
+
+- Autorização simulada por serviço: **Implementado e validado**. `src/authorization.ts`, `src/governance.ts`, `src/backup.ts`, `src/csvImport.ts`, `src/dataQuality.ts`, `src/slaSettings.ts`, os módulos de campanhas/segmentos/notificações/insights e `src/automationEngine.ts`. Vitest 61/61 cobre seis atores, negação padrão, negação de escrita sem efeitos colaterais e guardas de operações especiais. Limite cliente local descrito em `docs/SECURITY_LIMITATIONS.md`.
+- Auditoria transversal: **Parcial**. A matriz contém 26 grupos (23 auditáveis e 3 exceções), mas várias variantes de cada grupo seguem sem assertion própria. RB-06 permanece aberto; não tratar contagem de grupos como cobertura individual.
+- Firefox: **Bloqueado pelo ambiente**, antes de iniciar a aplicação (`Could not find profile folder`). RB-01 permanece.

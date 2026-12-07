@@ -19,3 +19,10 @@
 - Reset now carries the active demo user and compensates TP CRM LocalStorage preferences when IndexedDB reset fails; cross-storage atomicity is not claimed.
 - Added browser assertions for backup/reset audit, cancellation, Customer Success orders, notification reads, automation rule edits, SLA pause/resume, and actor/profile snapshots.
 - Audit acceptance remains partial: grouped operation variants and service-level demo authorization are listed in the coverage matrix/blockers.
+
+## Sprint 01.2 — 7 de dezembro de 2026
+
+- Adicionada política central RBAC demonstrativa com negação por padrão, identidade explícita dos seis perfis e reutilização na navegação e busca.
+- Protegidos os serviços de escrita Core, domínio, CSV, mesclagem, backup/reset e política SLA, além dos caminhos diretos de campanhas, segmentos, insights, notificações e efeitos de automação.
+- Controles de backup/reset e política SLA refletem as permissões do perfil. Removido o ator administrativo implícito de hooks/defaults.
+- RB-07 resolvido funcionalmente; variantes de auditoria listadas como parciais permanecem abertas sob RB-06. Firefox segue bloqueado antes da abertura da aplicação.

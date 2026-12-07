@@ -1,6 +1,7 @@
 import { crmDb } from './database';
 import type { Company, Contact, Lead } from './core';
 import type { AuditRecord, DomainEventRecord } from './governance';
+import { assertCanPerform } from './authorization';
 export type CsvTarget='Leads'|'Contatos'|'Empresas';
 export type ParsedCsv={headers:string[];rows:string[][];delimiter:string;errors:string[]};
 export type ImportRow={row:number;values:Record<string,string>;status:'Pronto'|'Duplicado'|'Inválido';messages:string[]};
@@ -22,6 +23,7 @@ export function previewCsvImport(target:CsvTarget,parsed:ParsedCsv,mapping:Recor
  return {rows,ready:rows.filter(item=>item.status==='Pronto').length,duplicates:rows.filter(item=>item.status==='Duplicado').length,invalid:rows.filter(item=>item.status==='Inválido').length}
 }
 export async function importCsvPreview(target:CsvTarget,preview:ImportPreview,existing:{leads:Lead[];contacts:Contact[];companies:Company[]},actor:string){
+ assertCanPerform(actor,'dataQuality','import');
  const ready=preview.rows.filter(item=>item.status==='Pronto');if(!ready.length)return {processed:preview.rows.length,imported:0,ignored:preview.duplicates,rejected:preview.invalid};const now=new Date().toISOString(),createdAt=now.slice(0,10),companiesByName=new Map(existing.companies.filter(company=>!company.archived).map(company=>[normalize(company.name),company.id]));
  const leads:Lead[]=[],contacts:Contact[]=[],companies:Company[]=[];
  for(const {values} of ready){const id=crypto.randomUUID();if(target==='Leads')leads.push({id,name:values.name,company:values.company,email:values.email,source:values.source,owner:values.owner,stage:'Novo',segment:values.segment||undefined,companySize:(values.companySize||undefined) as Lead['companySize'],role:values.role||undefined,interest:(values.interest||undefined) as Lead['interest'],createdAt});else if(target==='Contatos'){const companyId=companiesByName.get(normalize(values.company));if(!companyId)throw new Error('Empresa '+values.company+' não está disponível.');contacts.push({id,name:values.name,email:values.email,companyId,owner:values.owner,role:values.role})}else companies.push({id,name:values.name,segment:values.segment,owner:values.owner})}

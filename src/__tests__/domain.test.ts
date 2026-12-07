@@ -39,7 +39,7 @@ describe('opportunities', () => {
     const seeded=await initializeCoreDatabase();
     expect(seeded.leads).toHaveLength(3);
     const changed={...seeded,leads:[...seeded.leads,{id:'test',name:'Teste',company:'Exemplo',email:'teste@example.test',source:'Teste',stage:'Novo' as const,owner:'QA'}]};
-    await persistCoreMutation(seeded,changed,'QA');
+    await persistCoreMutation(seeded,changed,'Mariana Costa');
     const reloaded=await initializeCoreDatabase();
     expect(reloaded.leads.some(item=>item.id==='test')).toBe(true);
     await crmDb.delete();
@@ -81,12 +81,12 @@ describe('auditoria transversal transacional',()=>{
   await crmDb.delete();await crmDb.open();
   const empty={leads:[],contacts:[],companies:[]};
   const created={id:'audit-lead',name:'Lead QA',company:'QA Ltda',email:'qa@example.test',source:'Evento',stage:'Novo' as const,owner:'Consultora'};
-  await persistCoreMutation(empty,{...empty,leads:[created]},'Analista QA');
+  await persistCoreMutation(empty,{...empty,leads:[created]},'Mariana Costa');
   const edited={...created,owner:'Gestora QA',stage:'Qualificado' as const};
-  const events=await persistCoreMutation({...empty,leads:[created]},{...empty,leads:[edited]},'Analista QA');
+  const events=await persistCoreMutation({...empty,leads:[created]},{...empty,leads:[edited]},'Mariana Costa');
   const log=await crmDb.auditLogs.where('action').equals('lead.qualified').first();
   expect(events[0].type).toBe('lead.qualified');
-  expect(log).toMatchObject({actor:'Analista QA',actorId:'analista-qa',profile:'Perfil demonstrativo não identificado',entity:'lead',origin:'manual',result:'success',changedFields:expect.arrayContaining(['owner','stage']),before:created,after:edited});
+  expect(log).toMatchObject({actor:'Mariana Costa',actorId:'mariana-costa',profile:'Administrador',entity:'lead',origin:'manual',result:'success',changedFields:expect.arrayContaining(['owner','stage']),before:created,after:edited});
   expect(await crmDb.leads.get('audit-lead')).toEqual(edited);
   await crmDb.delete();
  });
@@ -94,7 +94,7 @@ describe('auditoria transversal transacional',()=>{
   await crmDb.delete();await crmDb.open();
   const empty={leads:[],contacts:[],companies:[]},created={id:'rollback-lead',name:'Lead QA',company:'QA Ltda',email:'qa@example.test',source:'Evento',stage:'Novo' as const,owner:'QA'};
   vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit write failed'));
-  await expect(persistCoreMutation(empty,{...empty,leads:[created]},'Analista QA')).rejects.toThrow('audit write failed');
+  await expect(persistCoreMutation(empty,{...empty,leads:[created]},'Mariana Costa')).rejects.toThrow('audit write failed');
   expect(await crmDb.leads.get(created.id)).toBeUndefined();
   expect(await crmDb.domainEvents.where('recordId').equals(created.id).count()).toBe(0);
   vi.restoreAllMocks();await crmDb.delete();
@@ -106,7 +106,7 @@ describe('backup local versionado',()=>{
     await crmDb.delete(); await crmDb.open();
     await initializeCoreDatabase();
     await crmDb.auditLogs.add({id:'backup-history',entity:'lead',recordId:'l-1',action:'lead.created',occurredAt:'2026-12-01T12:00:00.000Z',actor:'Camila Nunes',origin:'manual',result:'success',correlationId:'backup-history-correlation',changedFields:['name'],after:{name:'Histórico'}});
-    const backup=await exportCrmBackup();
+    const backup=await exportCrmBackup('Mariana Costa');
     const original=(backup.tables.leads as Array<{id:string}>).length;
     await crmDb.leads.add({id:'backup-extra',name:'Temporário',company:'Empresa',email:'temp@example.test',source:'Teste',stage:'Novo',owner:'QA'});
     await restoreCrmBackup(backup,'Mariana Costa');
@@ -124,10 +124,10 @@ describe('backup local versionado',()=>{
     await crmDb.delete();await crmDb.open();
     await crmDb.leads.add({id:'preserved-lead',name:'Antes',company:'Local',email:'before@example.test',source:'Manual',stage:'Novo',owner:'QA'});
     await crmDb.auditLogs.add({id:'preserved-audit',entity:'lead',recordId:'preserved-lead',action:'before',occurredAt:'2026-01-01T00:00:00Z',actor:'Analista de CRM',origin:'manual',result:'success',correlationId:'before-correlation',changedFields:[],after:{name:'Antes'}});
-    const backup=await exportCrmBackup();
+    const backup=await exportCrmBackup('Mariana Costa');
     await crmDb.leads.update('preserved-lead',{name:'Mutação após backup'});
     const spy=vi.spyOn(crmDb[failingStore],'add').mockRejectedValueOnce(new Error(`${failingStore} unavailable`));
-    await expect(restoreCrmBackup(backup,'Camila Nunes')).rejects.toThrow(`${failingStore} unavailable`);
+    await expect(restoreCrmBackup(backup,'Mariana Costa')).rejects.toThrow(`${failingStore} unavailable`);
     expect((await crmDb.leads.get('preserved-lead'))?.name).toBe('Mutação após backup');
     expect(await crmDb.auditLogs.get('preserved-audit')).toBeDefined();
     expect(await crmDb.domainEvents.where('recordId').equals('crm-database').count()).toBe(0);
@@ -136,7 +136,7 @@ describe('backup local versionado',()=>{
   it('rejects incompatible or relationally invalid backups before changing data',async()=>{
     await crmDb.delete(); await crmDb.open(); await initializeCoreDatabase();
     const before=await crmDb.leads.count();
-    const backup=await exportCrmBackup();
+    const backup=await exportCrmBackup('Mariana Costa');
     const bad=structuredClone(backup);
     (bad.tables.contacts as Array<Record<string,unknown>>)[0].companyId='missing-company';
     expect(()=>validateCrmBackup(bad)).toThrow(/Relacionamento inválido/);
@@ -149,14 +149,14 @@ describe('backup local versionado',()=>{
     const entries=new Map<string,string>();
     Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>entries.set(key,value),removeItem:(key:string)=>entries.delete(key),clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage});
     entries.set('tpcrm-theme','dark'); entries.set('tpcrm-language','en');
-    await restoreOriginalDemoDatabase('Camila Nunes');
+    await restoreOriginalDemoDatabase('Mariana Costa');
     expect(await crmDb.leads.get('visitor-record')).toBeUndefined();
     expect((await crmDb.leads.toArray()).map(lead=>lead.id).sort()).toEqual(['l-1','l-2','l-3']);
     expect(await crmDb.opportunities.count()).toBe(4);
     expect(await crmDb.orders.count()).toBe(4);
     expect(entries.get('tpcrm-theme')).toBe('light');
     expect(entries.get('tpcrm-language')).toBe('pt-BR');
-    expect(await crmDb.auditLogs.where('action').equals('demo.reset').first()).toMatchObject({actor:'Camila Nunes',profile:'Analista de CRM',origin:'manual',result:'success'});
+    expect(await crmDb.auditLogs.where('action').equals('demo.reset').first()).toMatchObject({actor:'Mariana Costa',profile:'Administrador',origin:'manual',result:'success'});
     delete (globalThis as {localStorage?:Storage}).localStorage;
     await crmDb.delete();
   });
@@ -167,7 +167,7 @@ describe('backup local versionado',()=>{
     const storage={getItem:(key:string)=>entries.get(key)??null,setItem:(key:string,value:string)=>{entries.set(key,value)},removeItem:(key:string)=>{entries.delete(key)},clear:()=>entries.clear(),key:()=>null,get length(){return entries.size}} as Storage;
     Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
     const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('reset audit unavailable'));
-    await expect(restoreOriginalDemoDatabase('Camila Nunes')).rejects.toThrow('reset audit unavailable');
+    await expect(restoreOriginalDemoDatabase('Mariana Costa')).rejects.toThrow('reset audit unavailable');
     expect(await crmDb.leads.get('reset-preserved')).toBeDefined();
     expect(await crmDb.domainEvents.where('type').equals('demo.reset').count()).toBe(0);
     expect(entries).toEqual(new Map([['tpcrm-theme','dark'],['tpcrm-language','es'],['tpcrm-core-v1','legacy-core'],['tpcrm-deals-v2','legacy-deals'],['outside-project','preserve']]));
@@ -308,7 +308,7 @@ describe('domain events, audit, and workflow engine',()=>{
   await crmDb.delete();await crmDb.open();
   const rule:AutomationRule={id:'workflow-test',name:'Teste',description:'',trigger:'test.custom',logic:'AND',conditions:[{field:'score',operator:'greaterThan',value:70}],actions:[{type:'CreateActivity',title:'Primeiro contato: {{name}}',owner:'{{owner}}'}],active:true,archived:false,updatedAt:'2026-12-06T12:00:00.000Z'};
   await crmDb.automationRules.add(rule);
-  const event=await recordDomainEvent({type:'test.custom',entity:'lead',recordId:'lead-test',actor:'QA',origin:'manual',payload:{id:'lead-test',name:'Lead Teste',owner:'QA',score:85,password:'never-log'},after:{name:'Lead Teste',apiToken:'never-log'}});
+  const event=await recordDomainEvent({type:'test.custom',entity:'lead',recordId:'lead-test',actor:'Mariana Costa',origin:'manual',payload:{id:'lead-test',name:'Lead Teste',owner:'Mariana Costa',score:85,password:'never-log'},after:{name:'Lead Teste',apiToken:'never-log'}});
   expect((await crmDb.auditLogs.toArray())[0].after).toEqual({name:'Lead Teste'});
   expect(simulateRule(rule,event)).toMatchObject({matches:true,actions:[{title:'Primeiro contato: Lead Teste'}]});
   expect(await crmDb.activities.count()).toBe(0);
@@ -341,11 +341,11 @@ describe('domain events, audit, and workflow engine',()=>{
   await crmDb.activities.add({id:'activity-overdue-test',title:'Retorno vencido',kind:'Tarefa',dueAt:'2020-01-01',related:'Temporal Co',companyId:'company-temporal',owner:'QA',status:'Pendente'});
   await crmDb.tickets.add({id:'ticket-breach-test',title:'SLA expirado',customer:'Temporal Co',companyId:'company-temporal',priority:'Alta',status:'Aberto',assignee:'QA',createdAt:new Date(Date.now()-8*3_600_000).toISOString(),slaDueAt:new Date(Date.now()-3_600_000).toISOString()});
   await crmDb.contracts.add({id:'contract-renewal-test',companyId:'company-temporal',name:'Contrato teste',valueCents:10000,startDate:today,renewalDate:renewal,status:'Ativo'});
-  const first=await evaluateTemporalEvents('QA');
+  const first=await evaluateTemporalEvents('Mariana Costa');
   expect(first).toBeGreaterThanOrEqual(3);
   const count=await crmDb.domainEvents.count(),notifications=await crmDb.notifications.count();
   expect((await crmDb.domainEvents.toArray()).map(event=>event.type)).toEqual(expect.arrayContaining(['activity.overdue','ticket.sla-breached','contract.renewal-soon']));
-  expect(await evaluateTemporalEvents('QA')).toBe(0);
+  expect(await evaluateTemporalEvents('Mariana Costa')).toBe(0);
   expect(await crmDb.domainEvents.count()).toBe(count);
   expect(await crmDb.notifications.count()).toBe(notifications);
   await crmDb.delete();
@@ -367,12 +367,12 @@ describe('data quality, controlled merge, and CSV import',()=>{
  it('imports valid CSV rows, skips duplicates, and writes one audit record transactionally',async()=>{
   await crmDb.delete();await crmDb.open();const parsed=parseCsv('Nome,Empresa,E-mail,Origem,Responsável\nNova Pessoa,Acme,nova@acme.example,Site,QA\nNova Pessoa,Acme,nova@acme.example,Site,QA');
   const mapping={name:'Nome',company:'Empresa',email:'E-mail',source:'Origem',owner:'Responsável'};const existing={leads:[],contacts:[],companies:[]};const preview=previewCsvImport('Leads',parsed,mapping,existing);
-  expect(preview).toMatchObject({ready:1,duplicates:1,invalid:0});const result=await importCsvPreview('Leads',preview,existing,'QA');expect(result).toMatchObject({processed:2,imported:1,ignored:1,rejected:0});expect(await crmDb.leads.count()).toBe(1);expect(await crmDb.auditLogs.count()).toBe(1);await crmDb.delete();
+  expect(preview).toMatchObject({ready:1,duplicates:1,invalid:0});const result=await importCsvPreview('Leads',preview,existing,'Mariana Costa');expect(result).toMatchObject({processed:2,imported:1,ignored:1,rejected:0});expect(await crmDb.leads.count()).toBe(1);expect(await crmDb.auditLogs.count()).toBe(1);await crmDb.delete();
  });
  it('merges company relationships atomically and keeps an audit trail',async()=>{
   await crmDb.delete();await crmDb.open();await crmDb.companies.bulkAdd([{id:'c-main',name:'Atlas',segment:'Tech',owner:'QA'},{id:'c-dup',name:'Atlas',segment:'Services',owner:'Other'}]);
   await crmDb.contacts.add({id:'contact-move',name:'Ana',email:'ana@example.test',companyId:'c-dup',role:'',owner:'QA'});await crmDb.orders.add({id:'order-move',companyId:'c-dup',number:'1',totalCents:100,orderDate:'2026-01-01',status:'Concluído'});await crmDb.activities.add({id:'activity-move',title:'Call',kind:'Ligação',dueAt:'2026-01-01',related:'Atlas',companyId:'c-dup',owner:'QA',status:'Pendente'});
-  await mergeDuplicateRecords('companies','c-main','c-dup',{name:'Atlas Central',segment:'Tech',owner:'QA'});
+  await mergeDuplicateRecords('companies','c-main','c-dup',{name:'Atlas Central',segment:'Tech',owner:'QA'},'Camila Nunes');
   expect(await crmDb.companies.get('c-dup')).toBeUndefined();expect((await crmDb.contacts.get('contact-move'))?.companyId).toBe('c-main');expect((await crmDb.orders.get('order-move'))?.companyId).toBe('c-main');expect((await crmDb.activities.get('activity-move'))?.companyId).toBe('c-main');expect((await crmDb.auditLogs.toArray())[0].action).toBe('records.merged');await crmDb.delete();
  });
  it('reverte mesclagem e vínculos se a gravação da auditoria falhar',async()=>{

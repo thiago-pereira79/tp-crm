@@ -109,7 +109,7 @@ export class TpCrmDatabase extends Dexie {
       automationRuns:'&id, [ruleId+eventId], ruleId, eventId, status, startedAt',
       metadata:'&key',
     });
-    const demoProfiles:Record<string,string>={'Mariana Costa':'Administrador','Administrador TP CRM':'Administrador','Administrador':'Administrador','Rafael Lima':'Gestor comercial','Camila Nunes':'Analista de CRM','Ana Ribeiro':'Consultor comercial','Julia Martins':'Analista de Customer Success','Pedro Alves':'Analista de atendimento','Sistema TP CRM':'Sistema','Sistema':'Sistema'};
+    const demoProfiles:Record<string,string>={'Mariana Costa':'Administrador','Rafael Lima':'Gestor comercial','Camila Nunes':'Analista de CRM','Ana Ribeiro':'Consultor comercial','Julia Martins':'Analista de Customer Success','Pedro Alves':'Analista de atendimento','Sistema TP CRM':'Sistema','Sistema':'Sistema'};
     this.auditLogs.hook('creating',(_key,record)=>{
       record.actorId??=record.actor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
       record.profile??=demoProfiles[record.actor]??'Perfil demonstrativo não identificado';

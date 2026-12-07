@@ -137,3 +137,12 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - Permissões: menus dos seis perfis e acesso ao módulo de Auditoria para Admin/Analista de CRM foram testados. A política permanece demonstrativa e baseada na navegação local; ver RB-07, sem promessa de segurança ou guard central em serviço.
 - Reset não oferece atomicidade conjunta IndexedDB+LocalStorage. Compensação é testada em falha IndexedDB e falha transitória de storage; indisponibilidade persistente do próprio LocalStorage continua uma limitação.
 - Status Sprint 01.1: **AUDITORIA TRANSVERSAL PARCIAL**. Os principais fluxos e falhas críticas estão exercitados; ainda existem variantes sem teste específico detalhadas na matriz e ausência de autorização central em serviços. Firefox permanece bloqueado no ambiente, mas não bloqueia esta validação funcional Chromium/WebKit.
+
+## Sprint 01.2 — autorização e auditoria (7 de dezembro de 2026)
+
+- Implementada política central `src/authorization.ts`: seis usuários demo mapeados a perfis, RBAC por módulos/operações e negação por padrão para identidade, recurso ou ação desconhecida.
+- A matriz alimenta menu e busca. Verificações ocorrem antes das transações Core/domínio e nos caminhos diretos de CSV, mesclagem, backup, restauração/reset, SLA, campanhas, segmentos, insights, notificações e ações de automação. Automação manual restrita ao Administrador; gatilhos respeitam as capacidades do ator e o principal temporal tem escopo limitado.
+- Testes unitários/de integração: 62/62 aprovados; incluem matriz parametrizada de perfis e comprovação de que escritas negadas não deixam registro, evento ou auditoria. A autorização é demonstrativa local, nunca uma fronteira de segurança.
+- RB-07: **Resolvido funcionalmente**, baseado em implementação e evidência de teste. RB-06: permanece aberto porque variantes de mutação da matriz ainda aguardam assertions específicas. Auditoria transversal: **Parcial**, não encerrada.
+- Regressão Sprint 01.2: `npm ci`, typecheck, lint, Vitest, build e `npm audit --audit-level=low` aprovados; Chromium isolado 20/20. Playwright completo: 22 aprovados e Firefox bloqueado antes da página por `Could not find profile folder`. O primeiro Chromium isolado falhou por porta 4173 ocupada durante execução concorrente; reexecutado sozinho, passou 20/20.
+- Build atualizado: JS principal 496,74 kB min / 143,69 kB gzip; chunk lazy de gráficos 409,71 kB / 116,99 kB. Schema continua v6; sem migração.

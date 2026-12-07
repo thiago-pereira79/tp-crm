@@ -9,6 +9,7 @@ import { slaDeadline, ticketSlaState, toggleTicketSla, type SlaPolicy } from '..
 import { calculateLeadScore } from '../leadScoring';
 import { calculateCampaignMetrics, type CampaignRecord } from '../campaigns';
 import { calculateAbc, calculateRfm, filterBySegment, type SegmentCandidate } from '../intelligence';
+import type { SavedSegment } from '../intelligence';
 import { buildCsv, escapeCsvCell } from '../csv';
 import { recordDomainEvent, type AutomationRule } from '../governance';
 import { persistCoreMutation } from '../governance';
@@ -19,6 +20,7 @@ import { importCsvPreview, parseCsv, previewCsvImport } from '../csvImport';
 import { eligibleCampaignLeads } from '../campaignAudience';
 import { exportCrmBackup, restoreCrmBackup, validateCrmBackup, restoreOriginalDemoDatabase } from '../backup';
 import { assignOpportunityOwner, moveOpportunity } from '../opportunityMutations';
+import { deleteSegmentPreservingCampaigns, markAllNotificationsRead, persistCampaignRecord, persistSegmentRecord, setActivityStatus, setContractStatus, setTicketStatus, toggleTicketSlaState } from '../auditedMutations';
 
 const records = [
   { id: 1, company: 'Atlas Tecnologia', owner: 'Mariana Costa', value: 2_400_000, stage: 'Negociação' },
@@ -147,6 +149,100 @@ describe('Core audit mutation variants',()=>{
   const audit=(await crmDb.auditLogs.toArray()).find(row=>row.action===`${kind}.updated`);
   expect(audit).toMatchObject({before:{archived:true},after:{archived:true},changedFields:[kind==='contact'?'name':'segment'],actor:'Mariana Costa'});
   await crmDb.delete();
+ });
+ it.each(['contact','company'] as const)('archives %s without breaking linked records and records snapshots',async(kind)=>{
+  await crmDb.delete();await crmDb.open();
+  const company={id:'archive-company',name:'Archive Co',segment:'Tech',owner:'Mariana Costa'};
+  const contact={id:'archive-contact',name:'Ana',email:'ana@example.test',companyId:company.id,role:'Finance',owner:'Mariana Costa'};
+  const before=kind==='contact'?{leads:[],contacts:[contact],companies:[company]}:{leads:[],contacts:[contact],companies:[company]};
+  await persistCoreMutation(empty,before,'Mariana Costa');
+  const after=kind==='contact'?{...before,contacts:[{...contact,archived:true}]}:{...before,companies:[{...company,archived:true}]};
+  await persistCoreMutation(before,after,'Mariana Costa');
+  const row=kind==='contact'?await crmDb.contacts.get(contact.id):await crmDb.companies.get(company.id);
+  expect(row).toMatchObject({archived:true});
+  if(kind==='contact')expect(await crmDb.contacts.get(contact.id)).toMatchObject({companyId:company.id});
+  else expect(await crmDb.contacts.get(contact.id)).toMatchObject({companyId:company.id});
+  const audit=(await crmDb.auditLogs.toArray()).find(item=>item.action===`${kind}.archived`);
+  expect(audit).toMatchObject({actor:'Mariana Costa',profile:'Administrador',origin:'manual',result:'success',after:{archived:true},changedFields:['archived']});expect(audit?.before).not.toHaveProperty('archived');
+  expect((await crmDb.domainEvents.toArray()).some(item=>item.id===audit?.eventId&&item.type===`${kind}.archived`)).toBe(true);
+  await crmDb.delete();
+ });
+});
+
+describe('audit mutation service variants',()=>{
+ it.each([['Pendente','Concluída','activity.completed'],['Concluída','Pendente','activity.updated']] as const)('audits activity transition %s → %s',async(from,to,eventType)=>{
+  await crmDb.delete();await crmDb.open();const item={id:'activity-status',title:'Call',kind:'Follow-up',dueAt:'2026-12-07',related:'Acme',owner:'Mariana Costa',status:from,completedAt:from==='Concluída'?'2026-12-06T12:00:00.000Z':undefined} as const;await crmDb.activities.add(item);
+  const at='2026-12-07T15:00:00.000Z';const {event}=await setActivityStatus(item,to,'Mariana Costa',at);
+  expect(await crmDb.activities.get(item.id)).toMatchObject({status:to,...(to==='Concluída'?{completedAt:at}:{})});if(to==='Pendente')expect(await crmDb.activities.get(item.id)).not.toHaveProperty('completedAt');
+  const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===event.id);expect(event.type).toBe(eventType);expect(audit).toMatchObject({actor:'Mariana Costa',profile:'Administrador',before:{status:from},after:{status:to},changedFields:expect.arrayContaining(['status']),result:'success'});
+  await crmDb.delete();
+ });
+ it('audits first response and resolved status and rolls back if audit write fails',async()=>{
+  await crmDb.delete();await crmDb.open();const ticket={id:'ticket-status',title:'Acesso',customer:'Acme',priority:'Alta' as const,status:'Aberto' as const,assignee:'Mariana Costa',createdAt:'2026-12-07T10:00:00.000Z'};await crmDb.tickets.add(ticket);
+  const first=await setTicketStatus(ticket,'Em atendimento','Mariana Costa','2026-12-07T11:00:00.000Z');expect(first.event.type).toBe('ticket.first-response');
+  const active=await crmDb.tickets.get(ticket.id);expect(active?.firstResponseAt).toBe('2026-12-07T11:00:00.000Z');
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));
+  await expect(setTicketStatus(active!,'Resolvido','Mariana Costa','2026-12-07T12:00:00.000Z')).rejects.toThrow('audit unavailable');
+  expect(await crmDb.tickets.get(ticket.id)).toMatchObject({status:'Em atendimento',firstResponseAt:'2026-12-07T11:00:00.000Z'});expect(await crmDb.domainEvents.where('type').equals('ticket.resolved').count()).toBe(0);spy.mockRestore();
+  const done=await setTicketStatus(active!,'Resolvido','Mariana Costa','2026-12-07T12:00:00.000Z');const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===done.event.id);expect(audit).toMatchObject({before:{status:'Em atendimento',firstResponseAt:'2026-12-07T11:00:00.000Z'},after:{status:'Resolvido',firstResponseAt:'2026-12-07T11:00:00.000Z',resolvedAt:'2026-12-07T12:00:00.000Z'}});await crmDb.delete();
+ });
+ it('audits SLA pause and resume with controlled timestamps and rollback',async()=>{
+  await crmDb.delete();await crmDb.open();const ticket={id:'ticket-sla-snap',title:'SLA',customer:'Acme',priority:'Alta' as const,status:'Aberto' as const,assignee:'Mariana Costa',createdAt:'2026-12-07T08:00:00.000Z',slaDueAt:'2026-12-07T12:00:00.000Z'};await crmDb.tickets.add(ticket);const policy={mode:'elapsed',timezone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],startTime:'09:00',endTime:'18:00',holidays:[]} as SlaPolicy;
+  const paused=await toggleTicketSlaState(ticket,'Mariana Costa',Date.parse('2026-12-07T10:00:00.000Z'),policy);expect(paused.event.type).toBe('ticket.sla-paused');expect(await crmDb.tickets.get(ticket.id)).toMatchObject({slaPausedAt:'2026-12-07T10:00:00.000Z'});
+  const pausedTicket=await crmDb.tickets.get(ticket.id);const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));await expect(toggleTicketSlaState(pausedTicket!,'Mariana Costa',Date.parse('2026-12-07T11:00:00.000Z'),policy)).rejects.toThrow('audit unavailable');expect(await crmDb.tickets.get(ticket.id)).toEqual(pausedTicket);spy.mockRestore();
+  const resumed=await toggleTicketSlaState(pausedTicket!,'Mariana Costa',Date.parse('2026-12-07T11:00:00.000Z'),policy);expect(resumed.event.type).toBe('ticket.sla-resumed');expect((await crmDb.auditLogs.toArray()).find(row=>row.eventId===resumed.event.id)).toMatchObject({before:{slaPausedAt:'2026-12-07T10:00:00.000Z'},after:{slaPausedAt:undefined,slaDueAt:'2026-12-07T13:00:00.000Z'}});await crmDb.delete();
+ });
+ it('audits contract cancellation and reactivation snapshots',async()=>{
+  await crmDb.delete();await crmDb.open();const contract:ContractRecord={id:'contract-status',companyId:'co',name:'Annual',valueCents:12000,startDate:'2026-01-01',renewalDate:'2027-01-01',status:'Ativo'};await crmDb.contracts.add(contract);
+  const cancelled=await setContractStatus(contract,'Cancelado','Julia Martins','2026-12-07');expect(await crmDb.contracts.get(contract.id)).toMatchObject({status:'Cancelado',cancelledAt:'2026-12-07'});expect((await crmDb.auditLogs.toArray()).find(row=>row.eventId===cancelled.event.id)).toMatchObject({profile:'Analista de Customer Success',before:{status:'Ativo'},after:{status:'Cancelado',cancelledAt:'2026-12-07'}});
+  const current=await crmDb.contracts.get(contract.id);const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));await expect(setContractStatus(current!,'Ativo','Julia Martins','2026-12-08')).rejects.toThrow('audit unavailable');expect(await crmDb.contracts.get(contract.id)).toEqual(current);spy.mockRestore();
+  const reactivated=await setContractStatus(current!,'Ativo','Julia Martins','2026-12-08');expect(await crmDb.contracts.get(contract.id)).toMatchObject({status:'Ativo'});expect((await crmDb.auditLogs.toArray()).find(row=>row.eventId===reactivated.event.id)).toMatchObject({before:{status:'Cancelado',cancelledAt:'2026-12-07'},after:{status:'Ativo',cancelledAt:undefined}});await crmDb.delete();
+ });
+ it('edits and archives campaigns transactionally, preserving materialized attribution',async()=>{
+  await crmDb.delete();await crmDb.open();const campaign:CampaignRecord={id:'camp-audit',name:'Launch',channel:'E-mail',budgetCents:1000,spendCents:500,startDate:'2026-01-01',endDate:'2026-02-01',owner:'Mariana Costa',status:'Ativa',createdAt:'2026-01-01',audienceSegmentId:'segment-x',audienceLeadIds:['lead-1']};await crmDb.campaigns.add(campaign);
+  const edited={...campaign,name:'Launch Q1',spendCents:700};await persistCampaignRecord(edited,campaign,'Mariana Costa');expect(await crmDb.campaigns.get(campaign.id)).toEqual(edited);expect((await crmDb.auditLogs.toArray()).find(row=>row.action==='campaign.updated')).toMatchObject({before:campaign,after:edited,changedFields:expect.arrayContaining(['name','spendCents'])});
+  const archived={...edited,archived:true};const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));await expect(persistCampaignRecord(archived,edited,'Mariana Costa','archived')).rejects.toThrow('audit unavailable');expect(await crmDb.campaigns.get(campaign.id)).toEqual(edited);spy.mockRestore();await persistCampaignRecord(archived,edited,'Mariana Costa','archived');expect(await crmDb.campaigns.get(campaign.id)).toMatchObject({archived:true,audienceLeadIds:['lead-1']});await crmDb.delete();
+ });
+ it('edits and deletes segments without orphaning campaign audience references',async()=>{
+  await crmDb.delete();await crmDb.open();const segment:SavedSegment={id:'segment-x',name:'Old',target:'Leads',logic:'Todas',rules:[{id:'r1',field:'score',operator:'maior ou igual',value:'70'}],createdAt:'2026-01-01',updatedAt:'2026-01-01'};const campaign:CampaignRecord={id:'camp-seg',name:'Audience',channel:'E-mail',budgetCents:100,spendCents:0,startDate:'2026-01-01',endDate:'2026-02-01',owner:'Mariana Costa',status:'Ativa',createdAt:'2026-01-01',audienceSegmentId:segment.id,audienceLeadIds:['lead-fixed']};await crmDb.segments.add(segment);await crmDb.campaigns.add(campaign);
+  const changed={...segment,name:'Hot leads',updatedAt:'2026-12-07'};await persistSegmentRecord(changed,segment,'Mariana Costa');expect((await crmDb.auditLogs.toArray()).find(row=>row.action==='segment.updated')).toMatchObject({before:segment,after:changed});
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));await expect(deleteSegmentPreservingCampaigns(changed,'Mariana Costa')).rejects.toThrow('audit unavailable');expect(await crmDb.segments.get(segment.id)).toEqual(changed);expect(await crmDb.campaigns.get(campaign.id)).toEqual(campaign);spy.mockRestore();
+  await deleteSegmentPreservingCampaigns(changed,'Mariana Costa');expect(await crmDb.segments.get(segment.id)).toBeUndefined();expect(await crmDb.campaigns.get(campaign.id)).toMatchObject({audienceSegmentId:undefined,audienceLeadIds:['lead-fixed']});expect((await crmDb.auditLogs.toArray()).some(row=>row.action==='campaign.audience-detached')).toBe(true);await crmDb.delete();
+ });
+ it('marks all notifications read atomically and preserves count snapshots',async()=>{
+  await crmDb.delete();await crmDb.open();await crmDb.notifications.bulkAdd(['n1','n2'].map(id=>({id,dedupeKey:id,title:id,message:'',category:'Sistema' as const,priority:'Normal' as const,status:'Não lida' as const,createdAt:'2026-12-07T10:00:00.000Z'})));
+  const spy=vi.spyOn(crmDb.auditLogs,'add').mockRejectedValueOnce(new Error('audit unavailable'));await expect(markAllNotificationsRead('Mariana Costa')).rejects.toThrow('audit unavailable');expect(await crmDb.notifications.where('status').equals('Não lida').count()).toBe(2);spy.mockRestore();
+  expect(await markAllNotificationsRead('Mariana Costa')).toBe(2);expect(await crmDb.notifications.where('status').equals('Não lida').count()).toBe(0);expect((await crmDb.auditLogs.toArray()).find(row=>row.action==='notifications.marked-all-read')).toMatchObject({before:{unread:2},after:{unread:0},profile:'Administrador'});expect(await markAllNotificationsRead('Mariana Costa')).toBe(0);await crmDb.delete();
+ });
+});
+
+describe('remaining merge and automation failure variants',()=>{
+ it.each(['leads','contacts'] as const)('merges %s, transfers references and preserves chosen fields atomically',async(kind)=>{
+  await crmDb.delete();await crmDb.open();
+  if(kind==='leads'){
+   await crmDb.leads.bulkAdd([{id:'lead-primary',name:'Primary',company:'Acme',email:'primary@example.test',source:'Site',stage:'Novo',owner:'Mariana Costa'},{id:'lead-secondary',name:'Secondary',company:'Acme',email:'secondary@example.test',source:'Referral',stage:'Novo',owner:'Rafael Lima'}]);
+   await crmDb.activities.add({id:'merge-activity',title:'Follow-up',kind:'Call',dueAt:'2026-12-10',related:'Acme',leadId:'lead-secondary',owner:'Rafael Lima',status:'Pendente'});
+   await crmDb.opportunities.add({id:910,company:'Acme',owner:'Rafael Lima',value:10000,stage:'Proposta',color:'slate',createdAt:'2026-12-01',sourceLeadId:'lead-secondary'});
+   await mergeDuplicateRecords(kind,'lead-primary','lead-secondary',{name:'Chosen Primary'},'Camila Nunes');
+   expect(await crmDb.leads.get('lead-primary')).toMatchObject({name:'Chosen Primary'});expect(await crmDb.leads.get('lead-secondary')).toBeUndefined();expect(await crmDb.activities.get('merge-activity')).toMatchObject({leadId:'lead-primary'});expect(await crmDb.opportunities.get(910)).toMatchObject({sourceLeadId:'lead-primary'});
+  }else{
+   await crmDb.contacts.bulkAdd([{id:'contact-primary',name:'Primary',email:'primary@example.test',companyId:'co',role:'Finance',owner:'Mariana Costa'},{id:'contact-secondary',name:'Secondary',email:'secondary@example.test',companyId:'co',role:'Ops',owner:'Rafael Lima'}]);
+   await crmDb.surveys.add({id:'merge-survey',companyId:'co',kind:'NPS',score:9,contactId:'contact-secondary',comment:'',createdAt:'2026-12-01'});
+   await crmDb.tickets.add({id:'merge-ticket',title:'Question',customer:'Acme',companyId:'co',contactId:'contact-secondary',priority:'Normal',status:'Aberto',assignee:'Rafael Lima',createdAt:'2026-12-01T10:00:00.000Z'});
+   await mergeDuplicateRecords(kind,'contact-primary','contact-secondary',{name:'Chosen Contact'},'Camila Nunes');
+   expect(await crmDb.contacts.get('contact-primary')).toMatchObject({name:'Chosen Contact'});expect(await crmDb.contacts.get('contact-secondary')).toBeUndefined();expect(await crmDb.surveys.get('merge-survey')).toMatchObject({contactId:'contact-primary'});expect(await crmDb.tickets.get('merge-ticket')).toMatchObject({contactId:'contact-primary'});
+  }
+  const audit=(await crmDb.auditLogs.toArray()).find(row=>row.action==='records.merged');expect(audit).toMatchObject({entity:kind,actor:'Camila Nunes',profile:'Analista de CRM',origin:'manual',result:'success',before:{secondary:expect.any(Object)},after:{name:expect.any(String)}});expect(await crmDb.domainEvents.where('type').equals('records.merged').count()).toBe(1);await crmDb.delete();
+ });
+ it.each([
+  ['CreateActivity','activity'],['CreateNotification','notification'],['AddTag','lead'],['AssignOwner','lead'],['Escalate','notification'],
+ ] as const)('records a failed %s action without partial business success',async(actionType,target)=>{
+  await crmDb.delete();await crmDb.open();const lead={id:'action-lead',name:'Action Lead',company:'Acme',email:'a@example.test',source:'Site',stage:'Novo' as const,owner:'Rafael Lima',tags:[]};await crmDb.leads.add(lead);
+  const action={type:actionType,title:'Action {{name}}',message:'Controlled failure',owner:'Mariana Costa',tag:'qualified'} as AutomationRule['actions'][number];const rule:AutomationRule={id:`fail-${actionType}`,name:'Fault',description:'',trigger:`fault.${actionType}`,logic:'AND',conditions:[],actions:[action],active:true,archived:false,updatedAt:'2026-12-07T00:00:00.000Z'};await crmDb.automationRules.add(rule);
+  const event=await recordDomainEvent({type:rule.trigger,entity:'lead',recordId:lead.id,actor:'Mariana Costa',origin:'manual',payload:{...lead,id:lead.id,name:lead.name,owner:lead.owner}});
+  const table=target==='activity'?crmDb.activities:target==='notification'?crmDb.notifications:crmDb.leads;const method=actionType==='AddTag'||actionType==='AssignOwner'?'update':'add';const spy=vi.spyOn(table,method as 'add').mockRejectedValueOnce(new Error(`${actionType} injected failure`));
+  const runs=await executeAutomationsForEvent(event,[rule.id]);expect(runs[0]).toMatchObject({status:'failure',actionsApplied:0,reason:`${actionType} injected failure`});expect(await crmDb.domainEvents.where('type').equals('automation.executed').count()).toBe(0);expect(await crmDb.domainEvents.where('type').equals('automation.failed').count()).toBe(1);expect(await crmDb.auditLogs.where('action').equals('automation.executed').count()).toBe(0);expect(await crmDb.auditLogs.where('action').equals('automation.failed').count()).toBe(1);
+  if(actionType==='CreateActivity')expect(await crmDb.activities.count()).toBe(0);if(actionType==='CreateNotification'||actionType==='Escalate')expect(await crmDb.notifications.count()).toBe(0);if(actionType==='AddTag')expect((await crmDb.leads.get(lead.id))?.tags).toEqual([]);if(actionType==='AssignOwner')expect((await crmDb.leads.get(lead.id))?.owner).toBe('Rafael Lima');spy.mockRestore();await crmDb.delete();
  });
 });
 
@@ -436,6 +532,15 @@ describe('domain events, audit, and workflow engine',()=>{
   expect(await crmDb.domainEvents.count()).toBe(count);
   expect(await crmDb.notifications.count()).toBe(notifications);
   await crmDb.delete();
+ });
+ it('emits SLA risk and breach once at controlled time boundaries',async()=>{
+  await crmDb.delete();await crmDb.open();const time=vi.spyOn(Date,'now').mockReturnValue(Date.parse('2026-12-07T11:30:00.000Z'));
+  await crmDb.tickets.add({id:'ticket-boundary',title:'Boundary',customer:'Acme',priority:'Alta',status:'Aberto',assignee:'Mariana Costa',createdAt:'2026-12-07T08:00:00.000Z',slaDueAt:'2026-12-07T12:00:00.000Z',slaMode:'elapsed'});
+  expect(await evaluateTemporalEvents()).toBe(1);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-risk').count()).toBe(1);
+  time.mockReturnValue(Date.parse('2026-12-07T12:00:00.000Z'));expect(await evaluateTemporalEvents()).toBe(1);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-breached').count()).toBe(1);
+  expect(await crmDb.notifications.where('relatedId').equals('ticket-boundary').count()).toBe(2);expect(await evaluateTemporalEvents()).toBe(0);expect(await crmDb.domainEvents.where('type').equals('ticket.sla-breached').count()).toBe(1);
+  for(const type of ['ticket.sla-risk','ticket.sla-breached']){const event=(await crmDb.domainEvents.where('type').equals(type).first())!;const audit=(await crmDb.auditLogs.toArray()).find(row=>row.eventId===event.id);expect(event).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Mariana Costa',origin:'system'});expect(audit).toMatchObject({entity:'ticket',recordId:'ticket-boundary',actor:'Mariana Costa',origin:'system',result:'success',eventId:event.id})}
+  time.mockRestore();await crmDb.delete();
  });
 });
 

@@ -40,3 +40,11 @@
 - Protegidos os serviços de escrita Core, domínio, CSV, mesclagem, backup/reset e política SLA, além dos caminhos diretos de campanhas, segmentos, insights, notificações e efeitos de automação.
 - Controles de backup/reset e política SLA refletem as permissões do perfil. Removido o ator administrativo implícito de hooks/defaults.
 - RB-07 resolvido funcionalmente; variantes de auditoria listadas como parciais permanecem abertas sob RB-06. Firefox segue bloqueado antes da abertura da aplicação.
+
+
+## Sprint 01.4 — 7 de dezembro de 2026
+
+- Added shared audited mutation services for activity, ticket/SLA, contract, campaign, segment and bulk notification status transitions, wired into the existing React modules.
+- Segment deletion now detaches campaign segment references atomically while preserving the campaign's materialized audience.
+- Added behavioral and rollback coverage for contact/company archive, activity/contract/ticket transitions, campaign/segment changes, lead/contact merges, all implemented automation action failures, bulk read notifications, and controlled-clock SLA risk/breach.
+- Resolved the Sprint 01 audit coverage blocker functionally; Firefox launch issue remains separately blocked.

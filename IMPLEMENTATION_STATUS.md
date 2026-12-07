@@ -156,3 +156,13 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - Sem migração; IndexedDB permanece v6 e compatível com backup JSON genérico.
 - Validação: `npm ci`; typecheck; lint; Vitest 72/72; Chromium E2E 21/21; suíte completa 23 passou e Firefox bloqueou antes da aplicação; build/audit/diff-check aguardam registro final desta execução.
 - **Status:** RB-07 resolvido; RB-01 bloqueado por `Could not find profile folder`; RB-06 **parcial e aberto**. Pendências exatas estão em `docs/AUDIT_COVERAGE_MATRIX.md`, incluindo estados de atividade/contrato/campanha/segmento, merge de lead/contato, falhas de ações de automação, leitura coletiva e snapshots SLA. Sprint 01 não encerrada.
+
+
+## Sprint 01.4 — 7 de dezembro de 2026
+
+- Foco restrito aos nove grupos residuais de RB-06; nenhum módulo novo ou migração de dados.
+- Os componentes agora chamam funções testáveis para transições de atividades, atendimento/SLA, contratos, campanhas, segmentos e leitura coletiva.
+- Corrigida exclusão de segmento referenciado: transação limpa `audienceSegmentId` das campanhas e preserva participantes materializados.
+- Cobertura ampliada para merge lead/contact, falhas individuais de cada tipo de ação e sinal SLA temporal com relógio controlado.
+- Vitest 90/90; typecheck e lint aprovados; Chromium 21/21; suíte completa 23 aprovados + Firefox bloqueado; build e audit aprovados. Preview de produção validado em Chromium: login, criação de chamado e evento de auditoria; 0 erros de página. Tentativa separada pós-reload não localizou a linha e não foi usada como evidência.
+- RB-06: funcionalmente concluído; regressão final aprovada nos ambientes disponíveis, com ressalva Firefox. RB-07 resolvido funcionalmente. RB-01 continua bloqueado por inicialização Firefox fora do app.

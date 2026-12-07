@@ -107,3 +107,10 @@ Baseline confirmado em `5cb4247`; commit desta sessão: `fix: consolidate CRM in
 - Autorização simulada por serviço: **Implementado e validado**. `src/authorization.ts`, `src/governance.ts`, `src/backup.ts`, `src/csvImport.ts`, `src/dataQuality.ts`, `src/slaSettings.ts`, os módulos de campanhas/segmentos/notificações/insights e `src/automationEngine.ts`. Vitest 61/61 cobre seis atores, negação padrão, negação de escrita sem efeitos colaterais e guardas de operações especiais. Limite cliente local descrito em `docs/SECURITY_LIMITATIONS.md`.
 - Auditoria transversal: **Parcial**. A matriz contém 26 grupos (23 auditáveis e 3 exceções), mas várias variantes de cada grupo seguem sem assertion própria. RB-06 permanece aberto; não tratar contagem de grupos como cobertura individual.
 - Firefox: **Bloqueado pelo ambiente**, antes de iniciar a aplicação (`Could not find profile folder`). RB-01 permanece.
+
+
+## Sprint 01.4 — encerramento do RB-06 (7 de dezembro de 2026)
+
+- Requisitos cobertos: arquivamento de contato/empresa; estados de atividade; status de contrato; edição/arquivo de campanha; edição/exclusão de segmento e vínculos de audiência; merge de leads/contatos; falhas nas cinco ações de automação existentes; marcação coletiva de notificações; transições SLA operacionais e temporais.
+- Evidência: testes de integração em `src/__tests__/domain.test.ts` (90/90 Vitest), com snapshots, ator/perfil, referências, transação, persistência e falha injetada quando aplicável. Os fluxos E2E existentes mantêm a verificação real de atendimento/SLA e demais módulos; a regressão final foi: Vitest 90/90; Chromium 21/21; Playwright completo 23 aprovados + 1 Firefox bloqueado antes do app.
+- RB-06: resolvido funcionalmente. RB-07 permanece resolvido funcionalmente. RB-01 permanece bloqueado pelo ambiente Firefox. Isso não encerra as demais fases nem critérios de release.

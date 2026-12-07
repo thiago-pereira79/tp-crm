@@ -201,3 +201,17 @@ Testes de autorização adicionados em `src/__tests__/authorization.test.ts` ver
 - `npm audit --audit-level=low`: 0 vulnerabilidades reportadas. `git diff --check`: aprovado. `npm ci` instalou 183 pacotes/184 auditados e manteve aviso de script opcional `fsevents@2.3.3` não aprovado.
 - Schema permanece v6, sem migração.
 - **RB-06 continua aberto**: ver variantes exatas ainda pendentes na matriz de cobertura. Sprint 01 não foi encerrada funcionalmente.
+
+
+## Sprint 01.4 — auditoria comportamental residual
+
+- Baseline confirmado: HEAD `5dd2573` e árvore limpa antes das alterações.
+- Extraído `src/auditedMutations.ts` e ligado aos módulos existentes para testar as mesmas funções transacionais que executam mudanças de status de atividade/chamado/SLA/contrato, salvar/arquivar campanhas, salvar/excluir segmentos e marcar notificações em lote.
+- Defeito corrigido: `audienceSegmentId` não é índice Dexie; a exclusão de segmento agora procura referências dentro da transação e desassocia campanhas de forma auditada, mantendo audiência materializada.
+- Testes direcionados e completos nesta etapa: Vitest 90/90; typecheck aprovado; lint aprovado.
+- Novos fault injections: falha da auditoria reverte atividade/ticket/SLA/contrato/campanha/segmento/notificação; automações são injetadas individualmente nas ações existentes.
+- Teste temporal usa `vi.spyOn(Date, 'now')` (não timers globais): evento de risco 30 min antes do limite, violação no limite, duas notificações (risco e escalonamento) e reavaliação idempotente.
+- Build, E2E, audit e `git diff --check` pós-alterações ainda serão registrados depois da regressão final. Firefox continua bloqueado antes do app pelo erro conhecido `Could not find profile folder`; não foi re-investigado nesta sprint.
+
+- Regressão final: Vitest 90/90, typecheck e lint aprovados; Chromium 21/21; Playwright completo 23 aprovados e 1 falha ambiental Firefox (`Could not find profile folder`, antes do app); build aprovado (principal 502.45 kB min / 145.29 kB gzip; gráfico lazy 409.71/116.99 kB); `npm audit --audit-level=low` 0 vulnerabilidades; `git diff --check` aprovado.
+- Preview compilado em `http://127.0.0.1:4193/`: Chromium realizou login demonstrativo, criou chamado, navegou à auditoria e confirmou o evento `ticket.created`; 0 `pageerror`. Uma tentativa adicional de sequência pós-reload não localizou a linha esperada e não foi usada como evidência. Preview permanece disponível temporariamente.

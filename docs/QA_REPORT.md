@@ -35,7 +35,7 @@ O texto acima registra a execução histórica dos blocos A/B. Os blocos C–E f
 - A restauração de backup, preferências e assets funcionaram no build sob subdiretório. O workflow GitHub Pages remoto não foi executado.
 - Lighthouse e axe não estão instalados (`npm ls lighthouse` e `npm ls @axe-core/playwright axe-core` vazios). Não foram adicionadas dependências apenas para essa rodada; métricas Lighthouse/auditoria automatizada não foram feitas. A matriz completa de viewports, WCAG manual, cross-browser funcional total e controles de overflow de cada rota permanecem pendentes.
 - `npm audit`: 0 vulnerabilidades; `git diff --check`: passou. Typecheck, lint, unitários, build e suíte E2E foram executados após backup/reset seed; suíte termina 21/22 por Firefox.
-- Commit local do conjunto Configurações/backup: `da4e153` (`feat: add local CRM settings and backup recovery`). Sem remoto, push ou publicação.
+- Commits locais desta rodada: `da4e153` (`feat: add local CRM settings and backup recovery`), `c75b59e` (`feat: add guided recruiter journeys`) e `e3fea5a` (`feat: add confirmed demo data restoration`). Sem remoto, push ou publicação.
 
 ### Parecer técnico
 

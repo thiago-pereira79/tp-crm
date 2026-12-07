@@ -39,7 +39,7 @@ Statuses: **Validado**, **Implementado, aguardando validação**, **Parcial**, *
 - `npm run build`: passed, 2,204 modules; main 487.46 kB min / 141.15 kB gzip, lazy chart 409.71 kB / 116.99 kB gzip.
 - Production static subpath interaction was run at `/projects/tp-crm/`: login, settings-only route, theme, JSON export/restore, reload and global search; HTTP 200 and zero page/request errors. Screenshot was manually inspected.
 - Settings responsive check passed at 320, 375, 768 and 1366 px width, all height 900. This is not the required full matrix or full route coverage.
-- Lighthouse, automated/manual accessibility, full responsive matrix and preview navigation of all routes remain pending. Local checkpoint commit: `da4e153` (`feat: add local CRM settings and backup recovery`).
+- Lighthouse, automated/manual accessibility, full responsive matrix and preview navigation of all routes remain pending. Local commits: `da4e153` (settings/backup), `c75b59e` (guided recruiter journeys), `e3fea5a` (confirmed demo reset).
 
 ## Release decision
 

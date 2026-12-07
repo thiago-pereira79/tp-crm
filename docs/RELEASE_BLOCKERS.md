@@ -1,6 +1,6 @@
 # Release blockers
 
-Updated 2026-12-06. This list records proven blockers, not speculative risks. A requirement can remain mandatory even if its severity is below P1.
+Updated 2026-12-07. This list records proven blockers, not speculative risks. A requirement can remain mandatory even if its severity is below P1.
 
 | ID | Severity | Problem | Evidence / impact | Next action |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Updated 2026-12-06. This list records proven blockers, not speculative risks. A 
 | RB-05 | P2 | Production subpath coverage is partial | Build was exercised under `/projects/tp-crm/` for login, settings, backup, reload and global search; not every route or direct reload/deep link was exercised. | Expand production route/deep-link coverage under a Pages-like mount. |
 | RB-06 | Resolvido funcionalmente (7 dez 2026) | Variantes agrupadas de mutação precisavam de evidência comportamental | Os nove grupos fechados foram exercitados por Vitest; serviços usados pela UI verificam snapshots/eventos/auditoria, rollback aplicável, relações e idempotência. Ver matriz e QA Report. | Encerrado para os requisitos funcionais da Sprint 01; não representa auditoria imutável ou validação de servidor. |
 | RB-07 | Encerrado funcionalmente | Central demo role authorization was absent from write services | Implemented in `src/authorization.ts`; services and direct write paths listed in the audit matrix enforce role checks; 62 Vitest pass, including parameterized six-role decisions and no-write/no-event/no-audit denial assertions. This is client-side demonstration behavior, not a security boundary. | Resolved for local functional requirements; backend authorization remains outside the static app and is documented in `docs/SECURITY_LIMITATIONS.md`. |
+| RB-08 | P1 | Origem e licença de `public/reference-dashboard.svg` não documentadas | O arquivo está no repositório para referência conceitual, mas o checkout não identifica autoria nem autorização de redistribuição; embora não seja carregado como interface, será incluído ao publicar o código do repositório. | Confirmar a origem e os termos de redistribuição ou obter autorização antes de publicar o repositório. |
 
 No remote workflow has been executed. No remote is configured, and no publication is authorized. `npm audit` zero findings is not a general security guarantee.
 

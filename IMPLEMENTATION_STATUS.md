@@ -173,3 +173,12 @@ Resultados e limites estão registrados em `docs/QA_REPORT.md`; implementação 
 - Cabeçalhos de tabelas TSX agora usam `scope="col"`. Headings seguem h1 do App Shell/Login, com seções h2/h3.
 - Chromium E2E 21/21, Vitest 90/90, typecheck, lint e build aprovados. Evidência visual pós-ajuste em `docs/evidence/typography/dashboard-after.png`.
 - Escopo validado: DOM renderizado do Dashboard, 16 larguras de 320 a 3440px a 900px de altura. Overflow persiste em 320–390px; será tratado na revisão de responsividade. Não houve validação integral de contraste/WCAG, zoom 200%, leitor de tela nem de todas as rotas em todos os viewports.
+
+## Documentação e licenciamento — 7 de dezembro de 2026
+
+- README reestruturado em pt-BR com funcionalidades e estados parciais alinhados às evidências, credenciais demonstrativas, instalação, scripts, arquitetura, persistência, limitações, tecnologias, capturas disponíveis e documentos existentes.
+- `LICENSE` atualizado para o texto MIT integral solicitado com copyright `Copyright (c) 2026 Thiago Pereira`. O aviso anterior `TP CRM contributors` foi preservado como registro em `THIRD_PARTY_NOTICES.md`; package metadata mantém a versão `0.1.0` e `private: true`.
+- Inventário de dependências baseado nos metadados declarados em `package-lock.json`. Nenhuma fonte/imagem raster foi encontrada no runtime; a origem/licença de `public/reference-dashboard.svg` não está documentada e sua redistribuição precisa ser confirmada.
+- Validação documental: 32 títulos, um H1, 60 links Markdown resolvidos localmente, cercas de código balanceadas, sem caminho privado absoluto. `npm install --package-lock-only --ignore-scripts --offline`, typecheck, lint, Vitest 90/90, build, `npm audit --audit-level=low` (zero vulnerabilidades reportadas) e `git diff --check` passaram.
+- Playwright e `npm ci` não foram executados novamente nesta etapa documental. O último resultado Playwright continua sendo o checkpoint de tipografia registrado acima.
+- Limitações mantidas visíveis: publicação não realizada, Firefox bloqueado antes da aplicação, BI/i18n/temas/responsividade/acessibilidade ainda parciais e aviso do bundle principal acima de 500 kB.

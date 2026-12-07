@@ -1,5 +1,11 @@
 # Changelog
 
+## Documentação e licenciamento — 2026-12-07
+
+- Revisado o README em português do Brasil com módulos e limitações alinhados aos registros do projeto.
+- Atualizado o aviso MIT da raiz para Thiago Pereira (2026) e registrados os metadados de autoria/licença do pacote.
+- Criado `THIRD_PARTY_NOTICES.md` para registrar licenças observadas e a pendência de proveniência do SVG de referência.
+
 ## Sprint 01.3 — 2026-12-07
 
 ### Added

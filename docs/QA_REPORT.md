@@ -225,3 +225,12 @@ Testes de autorização adicionados em `src/__tests__/authorization.test.ts` ver
 - Viewports medidas no Dashboard: 320, 360, 375, 390, 412, 430, 540, 768, 820, 1024, 1280, 1366, 1440, 1920, 2560 e 3440 px × 900. Não foi uma auditoria de todas as rotas. Overflow horizontal permaneceu em 320–390px (320: 362px; 360: 382px; 375: 390px; 390: 397px). Não foi mascarado; encaminhar para auditoria responsiva. Sem overflow de documento observado a partir de 412px no dashboard.
 - A inspeção não identificou `<img>` no código React; ícones Lucide são SVG inline. Cabeçalhos de tabelas têm escopo de coluna. Há grupos visuais ainda montados como `div` em listas de contatos/notificações/jornadas; não foi feita conversão ampla para `ul/li`.
 - WCAG 2.2 AA, contraste medido, ampliação 200%, leitor de tela, todas as telas em todos os viewports, temas/idiomas e auditoria manual completa não foram validados nesta execução. A screenshot anterior não foi capturada antes da alteração; apenas evidência posterior disponível.
+
+## Documentação e licenciamento — 7 dez 2026
+
+- Estrutura Markdown do README verificada por script local: um H1, níveis sem saltos, 32 títulos, 60 links relativos resolvidos, cercas de código balanceadas e sem caminhos privados absolutos. Não foi criado `README.en.md`, conforme a instrução final de idioma.
+- Conteúdo de `LICENSE` comparado com o texto integral MIT solicitado, incluindo copyright 2026 de Thiago Pereira. `package.json` mantém `private: true`, versão `0.1.0`, autor Thiago Pereira e licença MIT; lockfile sincronizado sem alteração de versões de dependências.
+- `npm install --package-lock-only --ignore-scripts --offline`: concluído; lockfile atualizado, zero vulnerabilidades reportadas. Não foram executados `npm ci` nem Playwright nesta etapa documental.
+- Typecheck aprovado; lint aprovado; Vitest 90/90; build aprovado (503,82 kB JS principal minificado/145,35 kB gzip; chunk de gráfico 409,71 kB/116,99 kB); `npm audit --audit-level=low`: zero vulnerabilidades reportadas; `git diff --check`: aprovado.
+- Os metadados de licença conhecidos no lockfile foram inventariados em `THIRD_PARTY_NOTICES.md`. A licença/autoria de origem de `public/reference-dashboard.svg` não está informada no checkout; o arquivo foi mantido e a confirmação de redistribuição permanece pendente. Isso não altera o runtime, que não carrega o SVG como interface.
+- Nenhuma publicação, remoto ou push foi configurado. Firefox e limitações de produto permanecem conforme os bloqueadores existentes.
